@@ -7,6 +7,7 @@
   【定数およびグローバル状態変数】
 ========================================================================== */
 const STORAGE_KEY_ARCHIVES = "othello_dynasty_archives_v2";
+const STORAGE_KEY_DRILL_PASSED = "othello_dynasty_drill_passed_v1";
 
 let board = [];
 let currentPlayer = BLACK;
@@ -34,6 +35,8 @@ let isPrefetching = false;
 let isPrefetchAborted = false;
 let usedHintInGame = false;
 let minPlayerWinrateInGame = 50;
+let previousPlayerBalancePercent = 50;
+let hasTriggeredClimaxQuote = false;
 
 let tacticsWorstIndex = -1;
 let tacticsWorstAlternative = null;
@@ -226,6 +229,25 @@ const DOM = {
 };
 
 /* ==========================================================================
+  【宮廷検定 合格状態永続化ストレージ】
+========================================================================== */
+function loadDrillProgress() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY_DRILL_PASSED);
+        if (raw) {
+            const data = JSON.parse(raw);
+            Object.assign(drillPassedMap, data);
+        }
+    } catch (e) {}
+}
+
+function saveDrillProgress() {
+    try {
+        localStorage.setItem(STORAGE_KEY_DRILL_PASSED, JSON.stringify(drillPassedMap));
+    } catch (e) {}
+}
+
+/* ==========================================================================
   【音響エンジン ＆ バックグラウンド停止・復帰】
 ========================================================================== */
 function initAudio() {
@@ -272,6 +294,10 @@ function playFanfareSound() {
 function playBuzzerSound() {
     playTone(180, "sawtooth", 0.2, 0.18);
     setTimeout(() => playTone(140, "sawtooth", 0.28, 0.2), 160);
+}
+function playDrawSound() {
+    playTone(392.00, "sine", 0.22, 0.18);
+    setTimeout(() => playTone(440.00, "sine", 0.35, 0.18), 180);
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -842,6 +868,17 @@ function setOpponentQuote(quoteType) {
         void DOM.opponentSpeech.offsetWidth;
         DOM.opponentSpeech.classList.add("is-speaking");
     }
+
+    if (DOM.opponentAvatarFrame) {
+        DOM.opponentAvatarFrame.classList.remove("thinking-aura");
+        void DOM.opponentAvatarFrame.offsetWidth;
+        DOM.opponentAvatarFrame.classList.add("thinking-aura");
+        setTimeout(() => {
+            if (DOM.opponentAvatarFrame && currentPlayer !== cpuColor) {
+                DOM.opponentAvatarFrame.classList.remove("thinking-aura");
+            }
+        }, 850);
+    }
 }
 
 function updateHintModeUI() {
@@ -1115,7 +1152,7 @@ async function handleCellClick(r, c) {
     if (isObjectiveBest) rating = "BEST";
     else if (chosenEval && chosenEval.mobilityDelta >= 3 && chosenEval.openness >= 3) rating = "BAD";
 
-    const stats = getBoardStats(board);
+    const statsBefore = getBoardStats(board);
     playerMoveLogs.push({
         stepIndex: gameStepLogs.length,
         coord: toNotation(r, c),
@@ -1128,7 +1165,7 @@ async function handleCellClick(r, c) {
         oppMovesBefore: chosenEval ? chosenEval.oppMovesBefore : 0,
         oppMovesAfter: chosenEval ? chosenEval.oppMovesAfter : 0,
         mobilityDelta: chosenEval ? chosenEval.mobilityDelta : 0,
-        emptyCount: stats.empty
+        emptyCount: statsBefore.empty
     });
 
     playPlaceSound();
@@ -1143,6 +1180,26 @@ async function handleCellClick(r, c) {
     updateScore();
     updateBalanceGauge();
     drawBoard();
+
+    const currentPercent = calculatePlayerBalancePercent(board);
+    const percentDelta = currentPercent - previousPlayerBalancePercent;
+    previousPlayerBalancePercent = currentPercent;
+
+    const statsAfter = getBoardStats(board);
+    if (percentDelta >= 22 && previousPlayerBalancePercent <= 45) {
+        setOpponentQuote("bigReversal");
+    } else if (isCorner) {
+        setOpponentQuote("playerCorner");
+    } else if (rating === "BAD") {
+        setOpponentQuote("playerBad");
+    } else if (rating === "BEST") {
+        setOpponentQuote("playerGood");
+    } else if (statsAfter.empty <= 10 && !hasTriggeredClimaxQuote) {
+        hasTriggeredClimaxQuote = true;
+        setOpponentQuote("climax");
+    } else if (currentPercent >= 72) {
+        setOpponentQuote("losing");
+    }
 
     if (rating === "BEST") showMoveToast("best", "🌟 最善手");
     else if (rating === "BAD") showMoveToast("bad", "⚠️ 悪手・壁形成");
@@ -1282,6 +1339,8 @@ async function executeCpuTurn(sessionId = gameSessionId) {
     updateBalanceGauge();
     drawBoard();
 
+    previousPlayerBalancePercent = calculatePlayerBalancePercent(board);
+
     await sleep(450);
     if (sessionId !== gameSessionId || gameOver) return;
     isBusy = false;
@@ -1323,6 +1382,7 @@ function undoMove() {
     playerMoveLogs = playerMoveLogs.filter(log => log.stepIndex < gameStepLogs.length);
 
     recalculateMinWinrateFromLogs();
+    previousPlayerBalancePercent = calculatePlayerBalancePercent(board);
 
     currentPlayer = humanColor;
     clearHint();
@@ -1370,6 +1430,8 @@ function startGame() {
 
     usedHintInGame = false;
     minPlayerWinrateInGame = 50;
+    previousPlayerBalancePercent = 50;
+    hasTriggeredClimaxQuote = false;
     tacticsWorstIndex = -1;
     tacticsWorstAlternative = null;
     tacticsTurningPointIndex = -1;
@@ -1459,6 +1521,11 @@ function restoreMainGameState() {
 
     clearDrillBadges();
     clearMobilityMarkers();
+
+    if (DOM.board) {
+        DOM.board.querySelectorAll(".review-focus-cell, .review-bad-cell, .review-correct-cell")
+            .forEach(el => el.classList.remove("review-focus-cell", "review-bad-cell", "review-correct-cell"));
+    }
 
     if (DOM.reviewModePanel) DOM.reviewModePanel.classList.remove("show");
     if (DOM.drillControlCard) DOM.drillControlCard.classList.remove("show");
@@ -1930,7 +1997,20 @@ window.closeDrillCourseModal = closeDrillCourseModal;
 
 function renderDrillCourseList() {
     if (!DOM.drillCourseList || typeof DRILL_THEMES === "undefined" || typeof DRILL_QUESTIONS === "undefined") return;
-    DOM.drillCourseList.innerHTML = DRILL_THEMES.map(theme => {
+
+    const totalQuestions = DRILL_QUESTIONS.length;
+    const totalPassed = Object.keys(drillPassedMap).filter(k => !!drillPassedMap[k]).length;
+
+    const headerSummaryHtml = `
+        <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(212,175,55,0.1); border:1px solid rgba(212,175,55,0.4); border-radius:6px; padding:6px 12px; margin-bottom:10px;">
+            <span style="font-size:12px; font-weight:800; color:#ffd700;">👑 五大奥義 総合修得進捗</span>
+            <span style="font-size:12px; font-weight:900; color:#fff4bd; background:rgba(0,0,0,0.4); padding:2px 8px; border-radius:12px; border:1px solid #ffd700;">
+                ${totalPassed} / ${totalQuestions} 問 合格
+            </span>
+        </div>
+    `;
+
+    const coursesHtml = DRILL_THEMES.map(theme => {
         const questionsInTheme = DRILL_QUESTIONS.filter(q => q.themeId === theme.id);
         const clearedCount = questionsInTheme.filter(q => !!drillPassedMap[q.id]).length;
         const isAllCleared = clearedCount === questionsInTheme.length;
@@ -1942,6 +2022,7 @@ function renderDrillCourseList() {
                     <div class="drill-sub-info">
                         <span class="drill-step-tag">${q.stepInTheme}</span>
                         <span class="drill-sub-title">${q.title}</span>
+                        ${isCleared ? '<span style="font-size:9.5px; color:#ffd700; margin-left:4px; font-weight:900;">👑 合格済</span>' : ''}
                     </div>
                     <button type="button" class="btn-sub-drill" onclick="startDrillQuestion(${q.id})">
                         ${isCleared ? '復習 ↺' : '挑戦 ▶'}
@@ -1957,7 +2038,7 @@ function renderDrillCourseList() {
                         <span class="drill-theme-icon">${theme.icon}</span>
                         <div class="drill-theme-text-group">
                             <div class="drill-theme-title">${theme.name}</div>
-                            <div class="drill-theme-meta">${theme.rankLabel} ｜ 進捗：${clearedCount} / 3 制覇</div>
+                            <div class="drill-theme-meta">${theme.rankLabel} ｜ 進捗：${clearedCount} / ${questionsInTheme.length} 制覇</div>
                         </div>
                     </div>
                     <button type="button" class="btn-theme-lecture" onclick="startLectureMode('${theme.lectureId}')">
@@ -1971,6 +2052,8 @@ function renderDrillCourseList() {
             </div>
         `;
     }).join("");
+
+    DOM.drillCourseList.innerHTML = headerSummaryHtml + coursesHtml;
 }
 
 function startDrillQuestion(qIndex) {
@@ -2116,6 +2199,7 @@ async function handleDrillCellClick(r, c) {
 
     playFanfareSound();
     drillPassedMap[qData.id] = true;
+    saveDrillProgress();
 
     const flips = makeMove(board, r, c, qData.turn);
     animateMoveExecution(r, c, qData.turn, flips);
@@ -2712,6 +2796,14 @@ function endGame() {
     const isDraw = hStones === cStones;
     const char = getCurrentCharacter();
 
+    if (isWin) {
+        playFanfareSound();
+    } else if (isDraw) {
+        playDrawSound();
+    } else {
+        playBuzzerSound();
+    }
+
     if (DOM.resultAvatarFrame) {
         DOM.resultAvatarFrame.innerHTML = "";
         const bigImg = new Image();
@@ -2936,6 +3028,27 @@ function applyReviewStep(index) {
     updateScore(board);
     updateBalanceGauge(board);
     drawBoard();
+
+    if (DOM.board) {
+        DOM.board.querySelectorAll(".review-focus-cell, .review-bad-cell, .review-correct-cell")
+            .forEach(el => el.classList.remove("review-focus-cell", "review-bad-cell", "review-correct-cell"));
+
+        if (step.move) {
+            const placedCell = getBoardCell(step.move[0], step.move[1]);
+            if (placedCell) placedCell.classList.add("review-focus-cell");
+        }
+
+        if (matchingPlayerLog && matchingPlayerLog.rating === "BAD") {
+            const badCell = getBoardCell(matchingPlayerLog.r, matchingPlayerLog.c);
+            if (badCell) badCell.classList.add("review-bad-cell");
+
+            const correctCoord = matchingPlayerLog.objectiveBest || tacticsWorstAlternative;
+            if (correctCoord) {
+                const correctCell = getBoardCell(correctCoord[0], correctCoord[1]);
+                if (correctCell) correctCell.classList.add("review-correct-cell");
+            }
+        }
+    }
 }
 
 /* ==========================================================================
@@ -3122,6 +3235,7 @@ document.addEventListener("keydown", (e) => {
 /* ==========================================================================
   【初期化実行】
 ========================================================================== */
+loadDrillProgress();
 renderSystemVersionInfo();
 initCoordLabels();
 if (DOM.characterSelect) {
