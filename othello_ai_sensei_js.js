@@ -48,6 +48,10 @@ let isDrillMode = false;
 let isLectureMode = false;
 let isSimulatingDrillMistake = false;
 
+/* 検討モード If（もしも）分岐シミュレーター状態 */
+let isIfBranching = false;
+let ifBranchOriginalStepIndex = 0;
+
 let currentLectureId = null;
 let currentLectureStepIndex = 0;
 let currentDrillQuestionIndex = 1;
@@ -129,8 +133,13 @@ const DOM = {
     btnReviewNext: document.getElementById("btnReviewNext"),
     btnJumpGood: document.getElementById("btnJumpGood"),
     btnJumpBad: document.getElementById("btnJumpBad"),
+    btnReviewIfBranch: document.getElementById("btnReviewIfBranch"),
     btnReviewExit: document.getElementById("btnReviewExit"),
     btnStartReview: document.getElementById("btnStartReview"),
+    reviewTrendGraphWrap: document.getElementById("reviewTrendGraphWrap"),
+    reviewTrendGraphSvg: document.getElementById("reviewTrendGraphSvg"),
+    reviewGraphPath: document.getElementById("reviewGraphPath"),
+    reviewGraphMarker: document.getElementById("reviewGraphMarker"),
 
     /* 講義モード用 */
     lectureTopicBadge: document.getElementById("lectureTopicBadge"),
@@ -218,6 +227,9 @@ const DOM = {
     archFilterResult: document.getElementById("archFilterResult"),
     archSortOrder: document.getElementById("archSortOrder"),
     btnArchiveClear: document.getElementById("btnArchiveClear"),
+    btnArchiveExport: document.getElementById("btnArchiveExport"),
+    btnArchiveImport: document.getElementById("btnArchiveImport"),
+    archiveFileInput: document.getElementById("archiveFileInput"),
 
     /* 戴冠式 */
     endingModal: document.getElementById("endingModal"),
@@ -636,9 +648,15 @@ function drawBoard() {
     if (!DOM.board) return;
     DOM.board.querySelectorAll(".cell").forEach(c => c.remove());
 
-    const isHumanTurn = (currentPlayer === humanColor && !gameOver && !isBusy && !isLectureMode && !isReviewMode);
-    const validColor = isDrillMode ? (typeof DRILL_QUESTIONS !== "undefined" ? DRILL_QUESTIONS[currentDrillQuestionIndex - 1].turn : humanColor) : currentPlayer;
-    const validMoves = (isLectureMode || isReviewMode) ? [] : getValidMoves(validColor, board);
+    const isHumanTurn = (currentPlayer === humanColor && !gameOver && !isBusy && !isLectureMode && (!isReviewMode || isIfBranching));
+    let validColor = currentPlayer;
+    if (isDrillMode) {
+        validColor = (typeof DRILL_QUESTIONS !== "undefined") ? DRILL_QUESTIONS[currentDrillQuestionIndex - 1].turn : humanColor;
+    } else if (isReviewMode && isIfBranching) {
+        validColor = humanColor;
+    }
+
+    const validMoves = (isLectureMode || (isReviewMode && !isIfBranching)) ? [] : getValidMoves(validColor, board);
     const lastMove = (moveHistory.length > 0) ? moveHistory[moveHistory.length - 1] : null;
 
     for (let r = 0; r < 8; r++) {
@@ -1134,6 +1152,10 @@ async function handleCellClick(r, c) {
         await handleDrillCellClick(r, c);
         return;
     }
+    if (isReviewMode && isIfBranching) {
+        await handleIfBranchCellClick(r, c);
+        return;
+    }
     if (isLectureMode || isReviewMode || isBusy || gameOver) return;
     if (currentPlayer !== humanColor) return;
     if (!canPlace(r, c, humanColor, board)) return;
@@ -1440,6 +1462,7 @@ function startGame() {
     isDrillMode = false;
     isLectureMode = false;
     isSimulatingDrillMistake = false;
+    isIfBranching = false;
 
     if (DOM.reviewModePanel) DOM.reviewModePanel.classList.remove("show");
     if (DOM.drillControlCard) DOM.drillControlCard.classList.remove("show");
@@ -1517,6 +1540,7 @@ function restoreMainGameState() {
     isDrillMode = false;
     isLectureMode = false;
     isSimulatingDrillMistake = false;
+    isIfBranching = false;
     gameSessionId++;
 
     clearDrillBadges();
@@ -1641,7 +1665,7 @@ function showDoubleMobilityMarkers(oppMarkerType = "before") {
 }
 
 /* ==========================================================================
-  【📖 盤面動的ビジュアル講義エンジン（反転アニメーション＆数値対比HUD搭載）】
+  【📖 盤面動的ビジュアル講義エンジン】
 ========================================================================== */
 function startLectureMode(lectureId) {
     if (typeof LESSON_LECTURES === "undefined" || !LESSON_LECTURES[lectureId]) return;
@@ -1960,7 +1984,7 @@ function jumpToReviewStep(stepIndex) {
 window.jumpToReviewStep = jumpToReviewStep;
 
 /* ==========================================================================
-  【🎯 宮廷次の一手検定（教育的インタラクション＆試行対比HUDエンジン）】
+  【🎯 宮廷次の一手検定】
 ========================================================================== */
 function addDrillBadge(r, c, type, text) {
     const cell = getBoardCell(r, c);
@@ -2064,6 +2088,7 @@ function startDrillQuestion(qIndex) {
     isLectureMode = false;
     isDrillMode = true;
     isSimulatingDrillMistake = false;
+    isIfBranching = false;
     currentDrillQuestionIndex = Math.max(1, Math.min(15, qIndex));
 
     closeDrillCourseModal();
@@ -2517,7 +2542,7 @@ document.addEventListener("click", (e) => {
 });
 
 /* ==========================================================================
-  【王宮戦績録 データ管理】
+  【王宮戦績録 データ管理 ＆ バックアップ/復元 ＆ 棋譜完全保存・再現】
 ========================================================================== */
 function getArchiveLogs() {
     try {
@@ -2536,6 +2561,135 @@ function clearArchiveLogs() {
         renderArchiveView();
     }
 }
+
+function exportArchiveAndDrillData() {
+    try {
+        const archives = getArchiveLogs();
+        loadDrillProgress();
+        const payload = {
+            exportVersion: "1.0.3",
+            exportDate: new Date().toISOString(),
+            archives,
+            drillPassedMap
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const now = new Date();
+        const ymd = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,"0")}${String(now.getDate()).padStart(2,"0")}`;
+        a.href = url;
+        a.download = `othello_dynasty_backup_${ymd}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showMoveToast("best", "💾 データを保存しました");
+    } catch (e) {
+        alert("バックアップの保存中にエラーが発生しました。");
+    }
+}
+
+function importArchiveAndDrillData(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const data = JSON.parse(e.target.result);
+            if (!data || (!data.archives && !data.drillPassedMap)) {
+                alert("無効なバックアップファイルです。");
+                return;
+            }
+            if (Array.isArray(data.archives)) {
+                saveArchiveLogs(data.archives);
+            }
+            if (data.drillPassedMap && typeof data.drillPassedMap === "object") {
+                Object.assign(drillPassedMap, data.drillPassedMap);
+                saveDrillProgress();
+            }
+            renderArchiveView();
+            showMoveToast("best", "📂 データを正常に復元しました！");
+            alert("戦績録および宮廷検定の進捗データを復元しました。");
+        } catch (err) {
+            alert("JSONファイルの解析に失敗しました。正しいバックアップファイルを選択してください。");
+        }
+    };
+    reader.readAsText(file);
+}
+
+function replayArchivedGame(recordId) {
+    const logs = getArchiveLogs();
+    const record = logs.find(r => r.id === recordId);
+    if (!record) return;
+
+    if (!record.moves || !Array.isArray(record.moves) || record.moves.length === 0) {
+        alert("※この対局には完全棋譜データが記録されていません（Ver 1.0.3 以降の対局から再現可能です）。");
+        return;
+    }
+
+    closeArchiveModal();
+    saveMainGameSnapshotIfNotSaved();
+
+    humanColor = record.playerColor || BLACK;
+    cpuColor = opposite(humanColor);
+    if (DOM.characterSelect) DOM.characterSelect.value = String(record.charId || 1);
+    updateOpponentStageUI(false);
+
+    board = Array.from({ length: 8 }, () => Array(8).fill(0));
+    board[3][3] = WHITE; board[3][4] = BLACK;
+    board[4][3] = BLACK; board[4][4] = WHITE;
+    currentPlayer = BLACK;
+
+    moveHistory = [];
+    gameStepLogs = [];
+    playerMoveLogs = [];
+
+    recordBoardStepLog(null, null, BLACK, "【対局開始】盤面中央に初期配置の石が置かれました。");
+
+    let simColor = BLACK;
+    for (const notat of record.moves) {
+        const pos = parseNotation(notat);
+        if (!pos) continue;
+        const [r, c] = pos;
+
+        if (!canPlace(r, c, simColor, board)) {
+            const opp = opposite(simColor);
+            if (canPlace(r, c, opp, board)) {
+                recordBoardStepLog(null, null, simColor, `${simColor === humanColor ? "あなた" : "相手"}はパスしました。`);
+                simColor = opp;
+            }
+        }
+
+        if (canPlace(r, c, simColor, board)) {
+            const flips = makeMove(board, r, c, simColor);
+            moveHistory.push({ r, c, color: simColor });
+            const note = `${simColor === humanColor ? "あなた" : "相手"}【${notat}】に着手（${flips.length}枚反転）。`;
+            recordBoardStepLog(r, c, simColor, note);
+
+            if (simColor === humanColor) {
+                const isCorner = (r === 0 || r === 7) && (c === 0 || c === 7);
+                playerMoveLogs.push({
+                    stepIndex: gameStepLogs.length - 1,
+                    coord: notat,
+                    r, c,
+                    flips: flips.length,
+                    rating: "GOOD",
+                    isObjectiveBest: false,
+                    isCornerMove: isCorner,
+                    objectiveBest: null,
+                    oppMovesBefore: 0,
+                    oppMovesAfter: 0,
+                    mobilityDelta: 0,
+                    emptyCount: getBoardStats(board).empty
+                });
+            }
+            simColor = opposite(simColor);
+        }
+    }
+
+    enterReviewMode();
+    showMoveToast("best", "🔍 棋譜を再現しました");
+}
+window.replayArchivedGame = replayArchivedGame;
 
 function determineInitialCharacterLevel() {
     const logs = getArchiveLogs();
@@ -2577,6 +2731,8 @@ function recordGameResultToArchive(isWin, isDraw, hStones, cStones, char) {
     const diff = Math.abs(hStones - cStones);
     const dramaTitle = determineDramaTitle(isWin, isDraw, diff, hStones, cStones, minPlayerWinrateInGame);
 
+    const movesNotationList = moveHistory.map(m => toNotation(m.r, m.c));
+
     const record = {
         id: Date.now(),
         date: dateStr,
@@ -2591,7 +2747,8 @@ function recordGameResultToArchive(isWin, isDraw, hStones, cStones, char) {
         dramaTitle,
         bestCount, badCount, bestRate, totalMoves,
         playerTimeStr: formatMinSec(playerSeconds),
-        totalTurns: gameStepLogs.length - 1
+        totalTurns: gameStepLogs.length - 1,
+        moves: movesNotationList
     };
 
     logs.unshift(record);
@@ -2683,7 +2840,7 @@ function renderArchiveView() {
 
     DOM.archiveTableBody.innerHTML = "";
     if (filtered.length === 0) {
-        DOM.archiveTableBody.innerHTML = `<tr><td colspan="8" class="archive-empty-placeholder">該当する戦績データがありません</td></tr>`;
+        DOM.archiveTableBody.innerHTML = `<tr><td colspan="9" class="archive-empty-placeholder">該当する戦績データがありません</td></tr>`;
         return;
     }
 
@@ -2718,6 +2875,11 @@ function renderArchiveView() {
         const timeLine1 = `⏱️ ${r.playerTimeStr}`;
         const timeLine2 = `<span style="font-size:8.5px; color:#c7ba9f;">(${r.totalTurns}手)</span>`;
 
+        const hasReplay = (r.moves && Array.isArray(r.moves) && r.moves.length > 0);
+        const replayBtnHtml = hasReplay
+            ? `<button type="button" class="btn-archive-replay" onclick="replayArchivedGame(${r.id})">🔍 再現</button>`
+            : `<button type="button" class="btn-archive-replay" disabled title="旧バージョンの対局のため棋譜がありません">--</button>`;
+
         tr.innerHTML = `
             <td>
                 <div style="font-size:9.5px; color:#c7ba9f;">${datePart}</div>
@@ -2742,6 +2904,7 @@ function renderArchiveView() {
                 <div style="font-size:10px; color:#d1b888;">${timeLine1}</div>
                 <div>${timeLine2}</div>
             </td>
+            <td style="vertical-align:middle; text-align:center;">${replayBtnHtml}</td>
         `;
         DOM.archiveTableBody.appendChild(tr);
     });
@@ -2944,7 +3107,7 @@ function endGame() {
 }
 
 /* ==========================================================================
-  【棋譜検証（検討）モード管理】
+  【棋譜検証（検討）モード管理 ＆ 形勢折れ線グラフ ＆ Ifシミュレーター】
 ========================================================================== */
 function enterReviewMode() {
     if (gameStepLogs.length === 0 || isDrillMode || isLectureMode) return;
@@ -2952,6 +3115,7 @@ function enterReviewMode() {
     saveMainGameSnapshotIfNotSaved();
 
     isReviewMode = true;
+    isIfBranching = false;
     if (DOM.royalResultModal) DOM.royalResultModal.classList.remove("show");
     document.body.classList.remove("modal-open-lock");
 
@@ -2962,6 +3126,10 @@ function enterReviewMode() {
 
     if (DOM.btnJumpGood) DOM.btnJumpGood.disabled = (tacticsTurningPointIndex < 0);
     if (DOM.btnJumpBad) DOM.btnJumpBad.disabled = (tacticsWorstIndex < 0);
+    if (DOM.btnReviewIfBranch) {
+        DOM.btnReviewIfBranch.textContent = "🌱 もしも";
+        DOM.btnReviewIfBranch.classList.remove("is-branching");
+    }
 
     reviewStepIndex = gameStepLogs.length - 1;
     applyReviewStep(reviewStepIndex);
@@ -2971,6 +3139,7 @@ function enterReviewMode() {
 function exitReviewMode(openResultModal = false) {
     if (!isReviewMode) return;
     isReviewMode = false;
+    isIfBranching = false;
 
     restoreMainGameState();
 
@@ -2980,9 +3149,43 @@ function exitReviewMode(openResultModal = false) {
     }
 }
 
+function renderReviewTrendGraph() {
+    if (!DOM.reviewGraphPath || !DOM.reviewGraphMarker || gameStepLogs.length <= 1) return;
+
+    const totalSteps = gameStepLogs.length - 1;
+    const svgWidth = 300;
+    const svgHeight = 22;
+    const paddingX = 6;
+    const effWidth = svgWidth - (paddingX * 2);
+
+    let pathD = "";
+    for (let i = 0; i <= totalSteps; i++) {
+        const step = gameStepLogs[i];
+        const pct = calculatePlayerBalancePercent(step.board);
+        const x = paddingX + (i / totalSteps) * effWidth;
+        const y = svgHeight - ((pct - 10) / 80) * (svgHeight - 4) - 2;
+
+        if (i === 0) pathD += `M ${x.toFixed(1)} ${y.toFixed(1)}`;
+        else pathD += ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+
+        if (i === reviewStepIndex) {
+            DOM.reviewGraphMarker.setAttribute("cx", x.toFixed(1));
+            DOM.reviewGraphMarker.setAttribute("cy", y.toFixed(1));
+        }
+    }
+
+    DOM.reviewGraphPath.setAttribute("d", pathD);
+}
+
 function applyReviewStep(index) {
     if (index < 0 || index >= gameStepLogs.length) return;
     reviewStepIndex = index;
+    isIfBranching = false;
+    if (DOM.btnReviewIfBranch) {
+        DOM.btnReviewIfBranch.textContent = "🌱 もしも";
+        DOM.btnReviewIfBranch.classList.remove("is-branching");
+    }
+
     const step = gameStepLogs[index];
     board = cloneBoard(step.board);
 
@@ -3028,6 +3231,7 @@ function applyReviewStep(index) {
     updateScore(board);
     updateBalanceGauge(board);
     drawBoard();
+    renderReviewTrendGraph();
 
     if (DOM.board) {
         DOM.board.querySelectorAll(".review-focus-cell, .review-bad-cell, .review-correct-cell")
@@ -3049,6 +3253,101 @@ function applyReviewStep(index) {
             }
         }
     }
+}
+
+function toggleReviewIfBranch() {
+    if (!isReviewMode) return;
+
+    if (isIfBranching) {
+        applyReviewStep(ifBranchOriginalStepIndex);
+        showMoveToast("finish", "↺ 本筋棋譜へ復帰");
+    } else {
+        isIfBranching = true;
+        ifBranchOriginalStepIndex = reviewStepIndex;
+        if (DOM.btnReviewIfBranch) {
+            DOM.btnReviewIfBranch.textContent = "↺ 復帰";
+            DOM.btnReviewIfBranch.classList.add("is-branching");
+        }
+        if (DOM.reviewContextBox) {
+            DOM.reviewContextBox.innerHTML = `
+                <div style="color:#5ef7a2; font-weight:800;">
+                    🌱【If分岐シミュレーター起動】<br>
+                    盤面の打てるマス（丸印）をタップすると、その手を試行してAIが1手応手します。「↺ 復帰」で本筋へ戻れます。
+                </div>
+            `;
+        }
+        drawBoard();
+        showMoveToast("best", "🌱 If仮想着手モード");
+    }
+}
+
+async function handleIfBranchCellClick(r, c) {
+    if (!isReviewMode || !isIfBranching || isBusy) return;
+    if (!canPlace(r, c, humanColor, board)) return;
+
+    isBusy = true;
+    playPlaceSound();
+    const flips = makeMove(board, r, c, humanColor);
+    animateMoveExecution(r, c, humanColor, flips);
+    updateScore(board);
+    updateBalanceGauge(board);
+    drawBoard();
+
+    if (DOM.reviewContextBox) {
+        DOM.reviewContextBox.innerHTML = `<div>あなた【${toNotation(r, c)}】に仮想着手（${flips.length}枚反転）。相手AIが思案中...</div>`;
+    }
+
+    await sleep(500);
+
+    const opp = opposite(humanColor);
+    const oppMoves = getValidMoves(opp, board);
+    if (oppMoves.length > 0) {
+        let bestScore = -99999;
+        let bestOppMove = oppMoves[0];
+        for (const [or, oc] of oppMoves) {
+            const nextB = cloneBoard(board);
+            makeMove(nextB, or, oc, opp);
+            const val = -minimaxAlphaBeta(nextB, 3, humanColor, -99999, 99999);
+            if (val > bestScore) {
+                bestScore = val;
+                bestOppMove = [or, oc];
+            }
+        }
+
+        playPlaceSound();
+        const oppFlips = makeMove(board, bestOppMove[0], bestOppMove[1], opp);
+        animateMoveExecution(bestOppMove[0], bestOppMove[1], opp, oppFlips);
+        updateScore(board);
+        updateBalanceGauge(board);
+        drawBoard();
+
+        if (DOM.reviewContextBox) {
+            DOM.reviewContextBox.innerHTML = `
+                <div style="font-size:10px; line-height:1.4;">
+                    あなた【${toNotation(r, c)}】 ➔ 相手AI【${toNotation(bestOppMove[0], bestOppMove[1])}】（${oppFlips.length}枚反転）で応手しました。<br>
+                    <span style="color:#ffd700;">💡 この分岐の展開を研究してみましょう。「↺ 復帰」で本筋へ戻れます。</span>
+                </div>
+            `;
+        }
+    } else {
+        if (DOM.reviewContextBox) {
+            DOM.reviewContextBox.innerHTML = `<div>あなた【${toNotation(r, c)}】に着手。相手はパスとなります！</div>`;
+        }
+    }
+
+    isBusy = false;
+}
+
+if (DOM.reviewTrendGraphWrap) {
+    DOM.reviewTrendGraphWrap.addEventListener("click", (e) => {
+        if (!isReviewMode || gameStepLogs.length <= 1) return;
+        const rect = DOM.reviewTrendGraphWrap.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+        const totalSteps = gameStepLogs.length - 1;
+        const targetStep = Math.round(ratio * totalSteps);
+        applyReviewStep(targetStep);
+    });
 }
 
 /* ==========================================================================
@@ -3081,6 +3380,10 @@ if (DOM.btnJumpBad) {
     DOM.btnJumpBad.addEventListener("click", () => {
         if (tacticsWorstIndex >= 0) applyReviewStep(tacticsWorstIndex);
     });
+}
+
+if (DOM.btnReviewIfBranch) {
+    DOM.btnReviewIfBranch.addEventListener("click", toggleReviewIfBranch);
 }
 
 if (DOM.btnReviewExit) {
@@ -3186,6 +3489,21 @@ if (DOM.archFilterMode) DOM.archFilterMode.addEventListener("change", renderArch
 if (DOM.archFilterResult) DOM.archFilterResult.addEventListener("change", renderArchiveView);
 if (DOM.archSortOrder) DOM.archSortOrder.addEventListener("change", renderArchiveView);
 if (DOM.btnArchiveClear) DOM.btnArchiveClear.addEventListener("click", clearArchiveLogs);
+
+if (DOM.btnArchiveExport) DOM.btnArchiveExport.addEventListener("click", exportArchiveAndDrillData);
+if (DOM.btnArchiveImport) {
+    DOM.btnArchiveImport.addEventListener("click", () => {
+        if (DOM.archiveFileInput) DOM.archiveFileInput.click();
+    });
+}
+if (DOM.archiveFileInput) {
+    DOM.archiveFileInput.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+            importArchiveAndDrillData(e.target.files[0]);
+            e.target.value = "";
+        }
+    });
+}
 
 function setupModal(openBtnId, overlayId, closeBtnId) {
     const openBtn = document.getElementById(openBtnId);
