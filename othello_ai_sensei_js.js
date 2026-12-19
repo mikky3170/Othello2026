@@ -1,15 +1,6 @@
-
 /* ==========================================================================
   【オセロプログラム メインロジックモジュール】
   ファイル名: othello_ai_sensei_js.js
-  バージョン: Ver 8.7.6 (2025/05/20)
-  
-  [Ver 8.7.6] 2025/05/20 更新内容:
-  - 【教育体系・実在棋譜盤面完全適合エディション】
-  - 検定の教育的体験を刷新：間違えた時は簡潔に「違う」とだけ通知し、即座にノーヒントで再試行可能に。
-  - 正解到達時に、それまでに試行した間違い手（1手目、2手目...）と正解手を順次対比し、納得の総括HUDを動的生成。
-  - 起動時自己診断（validateAcademyData）において、全15問・全講義のエラー0件（合格）を完全達成。
-  - 検定中の天秤ゲージ（白熱スパーク針）およびスコアのリアルタイム完全連動を保証。
 ========================================================================== */
 
 /* ==========================================================================
@@ -23,6 +14,9 @@ let humanColor = BLACK;
 let cpuColor = WHITE;
 let gameOver = false;
 let isBusy = false;
+
+let gameSessionId = 0;
+let cpuInitTimerId = null;
 
 let moveHistory = [];
 let gameStepLogs = [];
@@ -59,7 +53,7 @@ let currentDrillBeforeBlackStones = 0;
 let currentDrillBeforeWhiteStones = 0;
 let currentDrillBeforeBlackMoves = 0;
 let currentDrillBeforeWhiteMoves = 0;
-let drillAttemptHistory = []; // プレイヤーが間違えた手の試行履歴
+let drillAttemptHistory = [];
 const drillPassedMap = {};
 
 let isMuted = false;
@@ -304,6 +298,15 @@ const cloneBoard = b => b.map(row => row.slice());
 function toNotation(r, c) {
     const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
     return `${cols[c]}${r + 1}`;
+}
+
+function parseNotation(notation) {
+    const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    if (!notation || notation.length < 2) return null;
+    const c = cols.indexOf(notation[0].toUpperCase());
+    const r = Number(notation.slice(1)) - 1;
+    if (c < 0 || c >= 8 || isNaN(r) || r < 0 || r >= 8) return null;
+    return [r, c];
 }
 
 function formatMinSec(sec) {
@@ -558,8 +561,42 @@ function validateAcademyData() {
         });
     }
 
+    if (typeof OPENING_BOOK !== "undefined") {
+        Object.keys(OPENING_BOOK).forEach(seqKey => {
+            const testBoard = Array.from({ length: 8 }, () => Array(8).fill(0));
+            testBoard[3][3] = WHITE; testBoard[3][4] = BLACK;
+            testBoard[4][3] = BLACK; testBoard[4][4] = WHITE;
+
+            const plies = seqKey ? seqKey.split("-") : [];
+            let seqValid = true;
+            let turnColor = BLACK;
+
+            for (const ply of plies) {
+                const pos = parseNotation(ply);
+                if (!pos || !canPlace(pos[0], pos[1], turnColor, testBoard)) {
+                    console.error(`❌ 定石キー "${seqKey}" の手順 "${ply}" が不正または非合法手です！`);
+                    errorCount++;
+                    seqValid = false;
+                    break;
+                }
+                makeMove(testBoard, pos[0], pos[1], turnColor);
+                turnColor = opposite(turnColor);
+            }
+
+            if (seqValid) {
+                OPENING_BOOK[seqKey].forEach(entry => {
+                    const [er, ec] = entry.move;
+                    if (!canPlace(er, ec, turnColor, testBoard)) {
+                        console.error(`❌ 定石 "${seqKey}" の候補手 "${entry.name}" [${er},${ec}] (${toNotation(er, ec)}) が合法手ではありません！`);
+                        errorCount++;
+                    }
+                });
+            }
+        });
+    }
+
     if (errorCount === 0) {
-        console.log("✅【全15問・全講義の完全適合確認】すべての正解手・悪手は合法であり、相手手数の増減関係および白パス条件は100%整合しています。");
+        console.log("✅【全15問・全講義・全定石の完全適合確認】すべての正解手・悪手・定石は合法であり、数理整合は100%です。");
     } else {
         console.warn(`⚠️ 合計 ${errorCount} 箇所の数理エラーが検知されました。データを点検してください。`);
     }
@@ -659,12 +696,17 @@ function showMoveToast(type, text) {
 }
 
 /* ==========================================================================
-  【UI・ステータス・天秤ゲージ更新】
+  【UI・ステータス・タイマー・天秤ゲージ更新】
 ========================================================================== */
 function setStatus(type, text) {
     if (!DOM.status) return;
     DOM.status.className = `status-${type}`;
     DOM.status.textContent = text;
+}
+
+function renderTimers() {
+    if (DOM.playerTime) DOM.playerTime.textContent = `⏱️ ${formatMinSec(playerSeconds)}`;
+    if (DOM.opponentTime) DOM.opponentTime.textContent = `⏱️ ${formatMinSec(cpuSeconds)}`;
 }
 
 function updateScore(targetBoard = board) {
@@ -676,17 +718,34 @@ function updateScore(targetBoard = board) {
     if (DOM.opponentScore) DOM.opponentScore.textContent = oppScore;
 }
 
-function updateBalanceGauge(targetBoard = board) {
-    if (!DOM.battleGaugeContainer) return;
-
+function calculatePlayerBalancePercent(targetBoard = board) {
     const stats = getBoardStats(targetBoard);
     const totalStones = stats.black + stats.white;
     const pStones = (humanColor === BLACK) ? stats.black : stats.white;
-    const oppStones = (humanColor === BLACK) ? stats.white : stats.black;
-
     let pPercent = (totalStones > 0) ? Math.round((pStones / totalStones) * 100) : 50;
-    pPercent = Math.max(10, Math.min(90, pPercent));
+    return Math.max(10, Math.min(90, pPercent));
+}
+
+function recalculateMinWinrateFromLogs() {
+    let minVal = 50;
+    for (const step of gameStepLogs) {
+        const pct = calculatePlayerBalancePercent(step.board);
+        if (pct < minVal) minVal = pct;
+    }
+    minPlayerWinrateInGame = minVal;
+}
+
+function updateBalanceGauge(targetBoard = board) {
+    if (!DOM.battleGaugeContainer) return;
+
+    const pPercent = calculatePlayerBalancePercent(targetBoard);
     const oppPercent = 100 - pPercent;
+
+    if (!isReviewMode && !isDrillMode && !isLectureMode && !gameOver) {
+        if (pPercent < minPlayerWinrateInGame) {
+            minPlayerWinrateInGame = pPercent;
+        }
+    }
 
     if (DOM.battlePowerPlayer) DOM.battlePowerPlayer.style.width = `${pPercent}%`;
     if (DOM.battleClashSpark) DOM.battleClashSpark.style.left = `${pPercent}%`;
@@ -795,12 +854,20 @@ function updateHintModeUI() {
         if (DOM.hintCoordText) DOM.hintCoordText.textContent = "封印中";
         if (DOM.hintBodyText) DOM.hintBodyText.innerHTML = `<span style="color:#d4a748;">指南は封印されています。己の知謀のみで勝利を掴み取ってください。</span>`;
         if (DOM.hintButton) DOM.hintButton.disabled = true;
+        clearHint();
+        if (!isDrillMode && !isLectureMode && !isReviewMode) {
+            drawBoard();
+        }
     } else {
         DOM.hintFixedDisplay.classList.remove("hint-mode-sealed");
         if (DOM.hintBadgeTag) DOM.hintBadgeTag.textContent = "💡【宮廷AI指南・最善手】";
-        if (DOM.hintCoordText) DOM.hintCoordText.textContent = "--";
-        if (DOM.hintBodyText) DOM.hintBodyText.innerHTML = `<div class="hint-placeholder-text">「ヒント」ボタンを押すと最善手と思案理由が表示されます</div>`;
+        if (DOM.hintCoordText && !currentHintCoord) DOM.hintCoordText.textContent = "--";
+        if (DOM.hintBodyText && !currentHintCoord) DOM.hintBodyText.innerHTML = `<div class="hint-placeholder-text">「ヒント」ボタンを押すと最善手と思案理由が表示されます</div>`;
         if (DOM.hintButton) DOM.hintButton.disabled = false;
+
+        if (mode === "always" && !gameOver && !isBusy && !isDrillMode && !isLectureMode && !isReviewMode && currentPlayer === humanColor) {
+            computeHint();
+        }
     }
 }
 
@@ -924,7 +991,6 @@ function evaluatePlayerCandidateMoves() {
     const validMoves = getValidMoves(humanColor, board);
     if (validMoves.length === 0) return [];
 
-    const stats = getBoardStats(board);
     const opp = opposite(humanColor);
     const oppMovesBefore = getValidMoves(opp, board).length;
     const historyNotation = moveHistory.map(m => toNotation(m.r, m.c)).join("-");
@@ -1036,6 +1102,7 @@ async function handleCellClick(r, c) {
     if (!canPlace(r, c, humanColor, board)) return;
 
     initAudio();
+    const sessionId = gameSessionId;
     isBusy = true;
 
     const candidates = evaluatePlayerCandidateMoves();
@@ -1081,13 +1148,14 @@ async function handleCellClick(r, c) {
     else if (rating === "BAD") showMoveToast("bad", "⚠️ 悪手・壁形成");
 
     await sleep(480);
+    if (sessionId !== gameSessionId || gameOver) return;
     isBusy = false;
 
-    proceedNextTurn(opposite(humanColor));
+    proceedNextTurn(opposite(humanColor), sessionId);
 }
 
-async function proceedNextTurn(nextColor) {
-    if (gameOver) return;
+async function proceedNextTurn(nextColor, sessionId = gameSessionId) {
+    if (gameOver || sessionId !== gameSessionId) return;
     const moves = getValidMoves(nextColor, board);
 
     if (moves.length > 0) {
@@ -1104,7 +1172,7 @@ async function proceedNextTurn(nextColor) {
             if (DOM.opponentAvatarFrame) DOM.opponentAvatarFrame.classList.add("thinking-aura");
             if (DOM.opponentThinkingBadge) DOM.opponentThinkingBadge.classList.add("show");
             drawBoard();
-            await executeCpuTurn();
+            await executeCpuTurn(sessionId);
         }
     } else {
         const oppMoves = getValidMoves(opposite(nextColor), board);
@@ -1122,13 +1190,15 @@ async function proceedNextTurn(nextColor) {
             setOpponentQuote("playerPass");
             recordBoardStepLog(null, null, humanColor, "あなたは置く場所がなくパスしました。");
             await sleep(900);
-            proceedNextTurn(cpuColor);
+            if (gameOver || sessionId !== gameSessionId) return;
+            proceedNextTurn(cpuColor, sessionId);
         } else {
             setStatus("human-turn", "💨 相手は打てる場所がないためパスしました");
             setOpponentQuote("cpuPass");
             recordBoardStepLog(null, null, cpuColor, "相手は置く場所がなくパスしました。");
             await sleep(900);
-            proceedNextTurn(humanColor);
+            if (gameOver || sessionId !== gameSessionId) return;
+            proceedNextTurn(humanColor, sessionId);
         }
     }
 }
@@ -1136,7 +1206,8 @@ async function proceedNextTurn(nextColor) {
 /* ==========================================================================
   【AI思考着手エンジン】
 ========================================================================== */
-async function executeCpuTurn() {
+async function executeCpuTurn(sessionId = gameSessionId) {
+    if (gameOver || sessionId !== gameSessionId) return;
     isBusy = true;
     const char = getCurrentCharacter();
     const stats = getBoardStats(board);
@@ -1144,7 +1215,7 @@ async function executeCpuTurn() {
 
     if (validMoves.length === 0) {
         isBusy = false;
-        proceedNextTurn(humanColor);
+        proceedNextTurn(humanColor, sessionId);
         return;
     }
 
@@ -1189,8 +1260,8 @@ async function executeCpuTurn() {
     const waitMs = char.thinkingBaseMs + Math.floor(Math.random() * 300);
     await sleep(waitMs);
 
-    if (gameOver || currentPlayer !== cpuColor) {
-        isBusy = false;
+    if (gameOver || currentPlayer !== cpuColor || sessionId !== gameSessionId) {
+        if (sessionId === gameSessionId) isBusy = false;
         return;
     }
 
@@ -1212,9 +1283,10 @@ async function executeCpuTurn() {
     drawBoard();
 
     await sleep(450);
+    if (sessionId !== gameSessionId || gameOver) return;
     isBusy = false;
 
-    proceedNextTurn(humanColor);
+    proceedNextTurn(humanColor, sessionId);
 }
 
 /* ==========================================================================
@@ -1222,40 +1294,45 @@ async function executeCpuTurn() {
 ========================================================================== */
 function updateUndoButtonState() {
     if (!DOM.undoButton) return;
-    const canUndo = (moveHistory.length > 0 && !gameOver && !isBusy && !isDrillMode && !isLectureMode && !isReviewMode);
+    const hasHumanMove = moveHistory.some(m => m.color === humanColor);
+    const canUndo = (hasHumanMove && !gameOver && !isBusy && !isDrillMode && !isLectureMode && !isReviewMode);
     DOM.undoButton.disabled = !canUndo;
     DOM.undoButton.style.opacity = canUndo ? "1" : "0.4";
 }
 
 function undoMove() {
     if (isBusy || gameOver || isDrillMode || isLectureMode || isReviewMode) return;
-    if (moveHistory.length === 0) return;
+    if (!moveHistory.some(m => m.color === humanColor)) return;
+
+    let lastHumanStepIdx = -1;
+    for (let i = gameStepLogs.length - 1; i >= 1; i--) {
+        if (gameStepLogs[i].player === humanColor && gameStepLogs[i].move !== null) {
+            lastHumanStepIdx = i;
+            break;
+        }
+    }
+    if (lastHumanStepIdx <= 0) return;
 
     playPlaceSound();
 
-    let stepsToRevert = 0;
-    for (let i = moveHistory.length - 1; i >= 0; i--) {
-        stepsToRevert++;
-        if (moveHistory[i].color === humanColor) break;
-    }
+    gameStepLogs = gameStepLogs.slice(0, lastHumanStepIdx);
+    board = cloneBoard(gameStepLogs[gameStepLogs.length - 1].board);
+    moveHistory = gameStepLogs
+        .filter(step => step.move !== null)
+        .map(step => ({ r: step.move[0], c: step.move[1], color: step.player }));
+    playerMoveLogs = playerMoveLogs.filter(log => log.stepIndex < gameStepLogs.length);
 
-    moveHistory.splice(moveHistory.length - stepsToRevert, stepsToRevert);
-    gameStepLogs.splice(gameStepLogs.length - stepsToRevert, stepsToRevert);
-    if (playerMoveLogs.length > 0) playerMoveLogs.pop();
-
-    board = Array.from({ length: 8 }, () => Array(8).fill(0));
-    board[3][3] = WHITE; board[3][4] = BLACK;
-    board[4][3] = BLACK; board[4][4] = WHITE;
-
-    for (const m of moveHistory) {
-        makeMove(board, m.r, m.c, m.color);
-    }
+    recalculateMinWinrateFromLogs();
 
     currentPlayer = humanColor;
     clearHint();
     updateScore();
     updateBalanceGauge();
-    drawBoard();
+    if (DOM.hintMode && DOM.hintMode.value === "always") {
+        computeHint();
+    } else {
+        drawBoard();
+    }
 
     setStatus("human-turn", `⚜️ 待ったを実行しました。あなたの手番です（${humanColor === BLACK ? "黒" : "白"}）`);
     if (DOM.speechText) DOM.speechText.textContent = "ふむ、一手戻したな！ 別の変化をじっくり試してみるがよい！";
@@ -1265,6 +1342,12 @@ function undoMove() {
   【ゲーム開始・初期化】
 ========================================================================== */
 function startGame() {
+    gameSessionId++;
+    if (cpuInitTimerId) {
+        clearTimeout(cpuInitTimerId);
+        cpuInitTimerId = null;
+    }
+
     board = Array.from({ length: 8 }, () => Array(8).fill(0));
     board[3][3] = WHITE; board[3][4] = BLACK;
     board[4][3] = BLACK; board[4][4] = WHITE;
@@ -1283,6 +1366,7 @@ function startGame() {
     cpuSeconds = 0;
     if (timerInterval) clearInterval(timerInterval);
     timerInterval = setInterval(updateTimers, 1000);
+    renderTimers();
 
     usedHintInGame = false;
     minPlayerWinrateInGame = 50;
@@ -1293,6 +1377,14 @@ function startGame() {
     isReviewMode = false;
     isDrillMode = false;
     isLectureMode = false;
+    isSimulatingDrillMistake = false;
+
+    if (DOM.reviewModePanel) DOM.reviewModePanel.classList.remove("show");
+    if (DOM.drillControlCard) DOM.drillControlCard.classList.remove("show");
+    if (DOM.lectureControlCard) DOM.lectureControlCard.classList.remove("show");
+    if (DOM.normalControlCard) DOM.normalControlCard.style.display = "flex";
+    if (DOM.opponentAvatarFrame) DOM.opponentAvatarFrame.classList.remove("thinking-aura");
+    if (DOM.opponentThinkingBadge) DOM.opponentThinkingBadge.classList.remove("show");
 
     recordBoardStepLog(null, null, BLACK, "【対局開始】盤面中央に初期配置の石が置かれました。");
 
@@ -1310,9 +1402,16 @@ function startGame() {
 
     if (currentPlayer === humanColor) {
         setStatus("human-turn", `👑 対局開始！ あなたの先手番です（黒）`);
+        if (DOM.hintMode && DOM.hintMode.value === "always") computeHint();
     } else {
         setStatus("cpu-turn", `👑 対局開始！ 相手の先手番です（黒）`);
-        setTimeout(() => executeCpuTurn(), 600);
+        const sessionId = gameSessionId;
+        cpuInitTimerId = setTimeout(() => {
+            cpuInitTimerId = null;
+            if (sessionId === gameSessionId && !gameOver && !isDrillMode && !isLectureMode && !isReviewMode) {
+                executeCpuTurn(sessionId);
+            }
+        }, 600);
     }
 }
 
@@ -1320,11 +1419,10 @@ function updateTimers() {
     if (gameOver || isReviewMode || isDrillMode || isLectureMode) return;
     if (currentPlayer === humanColor) {
         playerSeconds++;
-        if (DOM.playerTime) DOM.playerTime.textContent = `⏱️ ${formatMinSec(playerSeconds)}`;
     } else {
         cpuSeconds++;
-        if (DOM.opponentTime) DOM.opponentTime.textContent = `⏱️ ${formatMinSec(cpuSeconds)}`;
     }
+    renderTimers();
 }
 
 /* ==========================================================================
@@ -1332,6 +1430,13 @@ function updateTimers() {
 ========================================================================== */
 function saveMainGameSnapshotIfNotSaved() {
     if (mainGameSnapshot) return;
+    if (cpuInitTimerId) {
+        clearTimeout(cpuInitTimerId);
+        cpuInitTimerId = null;
+    }
+    gameSessionId++;
+    isBusy = false;
+
     mainGameSnapshot = {
         board: cloneBoard(board),
         currentPlayer,
@@ -1350,6 +1455,7 @@ function restoreMainGameState() {
     isDrillMode = false;
     isLectureMode = false;
     isSimulatingDrillMistake = false;
+    gameSessionId++;
 
     clearDrillBadges();
     clearMobilityMarkers();
@@ -1363,7 +1469,7 @@ function restoreMainGameState() {
         board = cloneBoard(mainGameSnapshot.board);
         currentPlayer = mainGameSnapshot.currentPlayer;
         gameOver = mainGameSnapshot.gameOver;
-        isBusy = mainGameSnapshot.isBusy;
+        isBusy = false;
         playerSeconds = mainGameSnapshot.playerSeconds;
         cpuSeconds = mainGameSnapshot.cpuSeconds;
 
@@ -1372,10 +1478,15 @@ function restoreMainGameState() {
         mainGameSnapshot = null;
     }
 
+    renderTimers();
     updateScore();
     updateBalanceGauge();
     drawBoard();
     updateUndoButtonState();
+
+    if (!gameOver && currentPlayer === cpuColor) {
+        proceedNextTurn(cpuColor, gameSessionId);
+    }
 }
 
 /* ==========================================================================
@@ -1700,7 +1811,7 @@ function generateTacticsStory(isWin, isDraw, hStones, cStones) {
     if (openingBad) {
         tacticsWorstIndex = openingBad.stepIndex;
         tacticsWorstAlternative = openingBad.objectiveBest;
-        
+
         openingHtml = `
             <div>序盤、第${openingBad.stepIndex}手【${openingBad.coord}】で外側の石を取り、相手に打てる場所を渡してしまう場面がありました。</div>
             <div class="story-deep-link-wrap">
@@ -1891,13 +2002,11 @@ function loadDrillQuestion() {
     const qData = DRILL_QUESTIONS[currentDrillQuestionIndex - 1];
     if (!qData) return;
 
-    // 試行履歴（間違えた手の記録）をクリア
     drillAttemptHistory = [];
 
     if (DOM.drillTopicBadge) DOM.drillTopicBadge.textContent = `🎯 【${qData.themeName}】（第 ${qData.id} 問 / 全 15 問・${qData.stepInTheme}）`;
     if (DOM.drillDiffBadge) DOM.drillDiffBadge.textContent = qData.diffLabel;
-    
-    // 出題時は問題文を表示し、解説枠は非表示
+
     if (DOM.drillQuestionBox) DOM.drillQuestionBox.style.display = "block";
     if (DOM.drillQuestionText) DOM.drillQuestionText.innerHTML = qData.question;
     const turnColorName = (qData.turn === BLACK) ? "黒番（⚫）" : "白番（⚪）";
@@ -1921,7 +2030,6 @@ function loadDrillQuestion() {
     qData.setup(board);
     currentPlayer = qData.turn;
 
-    // 出題直前の盤面スナップショット・石数・手数を記憶（Before）
     initialDrillBoardSnapshot = cloneBoard(board);
     const beforeStats = getBoardStats(board);
     currentDrillBeforeBlackStones = beforeStats.black;
@@ -1929,7 +2037,6 @@ function loadDrillQuestion() {
     currentDrillBeforeBlackMoves = getValidMoves(BLACK, board).length;
     currentDrillBeforeWhiteMoves = getValidMoves(WHITE, board).length;
 
-    // 検定中も天秤ゲージ・スコアをリアルタイム連動
     updateScore(board);
     updateBalanceGauge(board);
     drawBoard();
@@ -1969,27 +2076,22 @@ async function handleDrillCellClick(r, c) {
     const pMovesBefore  = (pColor === BLACK) ? currentDrillBeforeBlackMoves : currentDrillBeforeWhiteMoves;
     const oMovesBefore  = (oColor === BLACK) ? currentDrillBeforeBlackMoves : currentDrillBeforeWhiteMoves;
 
-    // ==========================================
-    // ① 間違えた時の挙動（簡潔通知＆試行履歴記録＆即時再試行）
-    // ==========================================
     if (!isCorrect) {
         playBuzzerSound();
 
-        // 仮想着手して相手の手数と石数の変化を測定
         const simMistakeBoard = cloneBoard(board);
         makeMove(simMistakeBoard, r, c, qData.turn);
         const mStats = getBoardStats(simMistakeBoard);
         const mBlackMoves = getValidMoves(BLACK, simMistakeBoard).length;
         const mWhiteMoves = getValidMoves(WHITE, simMistakeBoard).length;
         const yourPStones = (pColor === BLACK) ? mStats.black : mStats.white;
-        const yourOStones = (oColor === BLACK) ? mStats.white : mStats.black;
+        const yourOStones = (oColor === BLACK) ? mStats.black : mStats.white;
         const yourOMoves  = (oColor === BLACK) ? mBlackMoves : mWhiteMoves;
         const yourOMoveDiff = yourOMoves - oMovesBefore;
 
         const mistakeInfo = (qData.mistakes && qData.mistakes[key]) || null;
         const reasonText = mistakeInfo ? mistakeInfo.reason : qData.defaultMistakeReason;
 
-        // 試行履歴に蓄積
         drillAttemptHistory.push({
             attemptNum: drillAttemptHistory.length + 1,
             coord: toNotation(r, c),
@@ -1999,25 +2101,19 @@ async function handleDrillCellClick(r, c) {
             reason: reasonText
         });
 
-        // 画面にはシンプルに「違う」とだけ通知
         showMoveToast("bad", `❌【${toNotation(r, c)}】は違う手です！`);
         setStatus("lose", `❌ そこは違う手です！ 盤面をよく見て別のマス（丸印）を試してみましょう。`);
         if (DOM.speechText) DOM.speechText.textContent = `「おっと、そこは違うぞ！ 別のマスをタップして試してみるのじゃ！」`;
 
-        // 該当マスを一時的に赤くシェイク演出
         const cell = getBoardCell(r, c);
         if (cell) cell.classList.add("drill-wrong-shake");
         setTimeout(() => {
             if (cell) cell.classList.remove("drill-wrong-shake");
         }, 600);
 
-        // 盤面は出題状態を維持し、プレイヤーはそのまま別のマスをタップできる
         return;
     }
 
-    // ==========================================
-    // ② 正解を選んだ時の挙動（正解実演＆試行履歴対比総括）
-    // ==========================================
     playFanfareSound();
     drillPassedMap[qData.id] = true;
 
@@ -2033,21 +2129,18 @@ async function handleDrillCellClick(r, c) {
         addDrillBadge(r, c, "correct", "⭕ 正解！");
     }
 
-    // 正解後の盤面マーカー（黒❶❷… / 白①②…）を点灯
     showDoubleMobilityMarkers("good");
 
     const actualStats = getBoardStats(board);
     const actualPMoves = (pColor === BLACK) ? getValidMoves(BLACK, board).length : getValidMoves(WHITE, board).length;
     const actualOMoves = (oColor === BLACK) ? getValidMoves(BLACK, board).length : getValidMoves(WHITE, board).length;
     const correctPStoneDiff = (pColor === BLACK ? actualStats.black : actualStats.white) - pStonesBefore;
-    const correctOStoneDiff = (oColor === BLACK ? actualStats.white : actualStats.black) - oStonesBefore;
+    const correctOStoneDiff = (oColor === BLACK ? actualStats.black : actualStats.white) - oStonesBefore;
     const correctOMoveDiff  = actualOMoves - oMovesBefore;
     const oMoveDiffTag = (correctOMoveDiff < 0) ? `${correctOMoveDiff}箇所 (相手の手を制限)` : (correctOMoveDiff > 0 ? `+${correctOMoveDiff}箇所` : `±0`);
 
-    // 着手後は問題文を非表示化し、解説スペースを一気に倍増
     if (DOM.drillQuestionBox) DOM.drillQuestionBox.style.display = "none";
 
-    // 正解手の石数・手数HUD
     let compareHudHtml = `
         <div class="drill-mobility-compare-box">
             <div class="drill-compare-section section-single-correct">
@@ -2067,7 +2160,6 @@ async function handleDrillCellClick(r, c) {
         </div>
     `;
 
-    // 🌟 過去に間違えた手があれば、順番に対比カードを生成！
     let attemptsHtml = "";
     if (drillAttemptHistory.length > 0) {
         attemptsHtml = `
@@ -2108,7 +2200,6 @@ async function handleDrillCellClick(r, c) {
         }, 50);
     }
 
-    // 正解時でも「もう一度解く ↺」ボタンを提供
     if (DOM.btnDrillRetry) {
         DOM.btnDrillRetry.style.display = "inline-block";
         DOM.btnDrillRetry.textContent = "もう一度解く ↺";
@@ -2168,8 +2259,16 @@ function exitDrillMode() {
 window.exitDrillMode = exitDrillMode;
 
 /* ==========================================================================
-  【宮廷思案所：新体系コンテンツ動的レンダリング】
+  【宮廷思案所：新体系コンテンツ動的レンダリング & タブ共通制御】
 ========================================================================== */
+function switchGuideTab(tabId) {
+    const manualTabBtns = document.querySelectorAll(".manual-tab-btn");
+    const manualTabContents = document.querySelectorAll(".manual-tab-content");
+
+    manualTabBtns.forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+    manualTabContents.forEach(c => c.classList.toggle("active", c.id === tabId));
+}
+
 function renderGuideModalContents() {
     if (DOM.opsGuideContainer && typeof OPERATION_GUIDE_DATA !== "undefined") {
         DOM.opsGuideContainer.innerHTML = OPERATION_GUIDE_DATA.map(item => `
@@ -2310,13 +2409,13 @@ if (DOM.termPopupMore) {
         const targetSecId = TERMS_DICTIONARY[activePopupTerm].tabSec;
         closeTermPopup();
 
+        renderGuideModalContents();
+        switchGuideTab("tab-terms");
+
         if (DOM.guideOverlay) {
             DOM.guideOverlay.classList.add("show");
             document.body.classList.add("modal-open-lock");
         }
-
-        manualTabBtns.forEach(b => b.classList.remove("active"));
-        manualTabContents.forEach(c => c.classList.remove("active"));
 
         const secEl = document.getElementById(targetSecId);
         if (secEl) setTimeout(() => secEl.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
@@ -2585,6 +2684,12 @@ function closeArchiveModal() {
 function endGame() {
     gameOver = true;
     isBusy = false;
+    gameSessionId++;
+    if (cpuInitTimerId) {
+        clearTimeout(cpuInitTimerId);
+        cpuInitTimerId = null;
+    }
+
     clearHint();
     cachedMoveEvaluations = null;
     isPrefetching = false;
@@ -2736,7 +2841,9 @@ function endGame() {
         }
     }
 
+    const endSessionId = gameSessionId;
     setTimeout(() => {
+        if (endSessionId !== gameSessionId) return;
         if (DOM.royalResultModal) {
             DOM.royalResultModal.classList.add("show");
             document.body.classList.add("modal-open-lock");
@@ -2994,14 +3101,9 @@ setupModal("guideButton", "guideOverlay", "guideCloseButton");
 setupModal("versionBadge", "versionOverlay", "versionCloseButton");
 
 const manualTabBtns = document.querySelectorAll(".manual-tab-btn");
-const manualTabContents = document.querySelectorAll(".manual-tab-content");
 manualTabBtns.forEach(btn => {
     btn.addEventListener("click", () => {
-        manualTabBtns.forEach(b => b.classList.remove("active"));
-        manualTabContents.forEach(c => c.classList.remove("active"));
-        btn.classList.add("active");
-        const target = document.getElementById(btn.dataset.tab);
-        if (target) target.classList.add("active");
+        switchGuideTab(btn.dataset.tab);
     });
 });
 
@@ -3025,7 +3127,5 @@ initCoordLabels();
 if (DOM.characterSelect) {
     DOM.characterSelect.value = determineInitialCharacterLevel();
 }
-// 起動時に全講義・全検定のオセロ数理を厳密自動チェック
 validateAcademyData();
 startGame();
-
