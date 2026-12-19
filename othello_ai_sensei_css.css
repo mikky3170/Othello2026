@@ -431,7 +431,7 @@ header {
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); letter-spacing: 0.04em;
 }
 
-/* 天秤トラック枠：針（スパーク）を切り取らないよう overflow: visible に改善 */
+/* 天秤トラック枠 */
 .battle-track {
     position: relative; height: 10px; background: #111318; border: 1.5px solid var(--gold-border);
     border-radius: 6px; display: flex; box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.9);
@@ -460,7 +460,7 @@ header {
     box-shadow: inset 0 0 4px rgba(255, 255, 255, 0.15);
 }
 
-/* 白熱スパーク針：中央と移動位置でクッキリ視認できるよう強化 */
+/* 白熱スパーク針 */
 .battle-clash-spark {
     position: absolute; top: -3.5px; width: 6px; height: 17px; background: #ffffff; border-radius: 3px;
     box-shadow: 0 0 10px #ffd700, 0 0 20px #ffffff, 0 0 2px #000; transform: translateX(-50%); z-index: 20;
@@ -911,30 +911,59 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 }
 .hint-placeholder-text { font-size: 10px; color: #8e8474; font-style: italic; text-align: center; line-height: 28px; }
 
-/* ② 棋譜検証（検討）モードパネル */
+/* ② 棋譜検証（検討）モードパネル（形勢グラフ ＆ If分岐搭載） */
 .review-mode-panel {
     display: none; background: linear-gradient(165deg, #1e1e28 0%, #101017 100%);
-    border: 1.5px solid var(--amber-accent); border-radius: 12px; padding: 7px 10px;
+    border: 1.5px solid var(--amber-accent); border-radius: 12px; padding: 5px 8px 6px 8px;
     box-shadow: 0 0 20px rgba(229, 184, 66, 0.3); flex-direction: column; justify-content: space-between;
 }
 .review-mode-panel.show { display: flex; }
 .review-header-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(212, 167, 72, 0.3); padding-bottom: 2px; flex-shrink: 0; }
-.review-step-label { font-size: 11.5px; font-weight: 900; color: #fae6b2; }
-.review-turn-info { font-family: 'Cinzel', serif; font-size: 11px; font-weight: 800; color: #fff2cc; }
+.review-step-label { font-size: 11px; font-weight: 900; color: #fae6b2; }
+.review-turn-info { font-family: 'Cinzel', serif; font-size: 10.5px; font-weight: 800; color: #fff2cc; }
+
+/* 📈 形勢推移ミニ折れ線グラフ */
+.review-trend-graph-wrap {
+    width: 100%; height: 20px; min-height: 20px; max-height: 20px;
+    background: rgba(8, 10, 16, 0.85); border: 1px solid rgba(212, 167, 72, 0.3);
+    border-radius: 4px; margin: 2px 0; overflow: hidden; position: relative;
+    cursor: pointer; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+    flex-shrink: 0;
+}
+.review-trend-graph-svg {
+    width: 100%; height: 100%; display: block; overflow: visible;
+}
+.review-graph-path {
+    fill: none; stroke: url(#graphGoldGradient, #ffd700); stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px rgba(255, 215, 0, 0.5));
+}
+.review-graph-marker {
+    fill: #ffffff; stroke: #ffd700; stroke-width: 1.5;
+    filter: drop-shadow(0 0 4px #ffd700); transition: cx 0.2s ease, cy 0.2s ease;
+}
+
 .review-context-box {
     background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(212, 167, 72, 0.3);
-    border-radius: 6px; padding: 5px 8px; font-size: 10.5px; line-height: 1.45; color: #ecd08c;
-    flex: 1; overflow-y: auto; display: flex; align-items: center; margin: 3px 0; min-height: 0;
+    border-radius: 6px; padding: 4px 7px; font-size: 10px; line-height: 1.4; color: #ecd08c;
+    flex: 1; overflow-y: auto; display: flex; align-items: center; margin: 2px 0; min-height: 0;
 }
 .review-controls-row1 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex-shrink: 0; }
-.review-controls-row2 { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr; gap: 4px; flex-shrink: 0; margin-top: 3px; }
+.review-controls-row2 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 3px; flex-shrink: 0; margin-top: 2px; }
 .btn-review-nav {
-    padding: 5px 3px; font-size: 10.5px; font-weight: 800; border-radius: 6px; border: 1px solid var(--gold-border);
+    padding: 4px 2px; font-size: 10px; font-weight: 800; border-radius: 6px; border: 1px solid var(--gold-border);
     background: linear-gradient(180deg, #2a2c3a 0%, #151620 100%); color: #ffffff; transition: all 0.2s ease;
 }
 .btn-review-nav:disabled { opacity: 0.35; cursor: not-allowed; filter: grayscale(0.8); }
 .btn-jump-best { background: linear-gradient(180deg, #3d351b 0%, #1f190b 100%); border: 1px solid #ffd700; color: #fff2bd; font-weight: 800; }
 .btn-jump-bad { background: linear-gradient(180deg, #441f1f 0%, #200d0d 100%); border: 1px solid #ff6b6b; color: #ffd8d8; font-weight: 800; }
+.btn-review-if {
+    background: linear-gradient(180deg, #1b382d 0%, #0d221b 100%); border: 1.2px solid #2ecc71;
+    color: #bbf7d0; font-weight: 900; box-shadow: 0 0 6px rgba(46, 204, 113, 0.35);
+}
+.btn-review-if.is-branching {
+    background: linear-gradient(180deg, #443720 0%, #171108 100%); border-color: #ffd700;
+    color: #fff4bd; animation: gold-pulse 1.4s infinite alternate;
+}
 .btn-review-exit { background: var(--pure-gold-btn); color: #121008; border: 1px solid #ffffff; font-weight: 900; box-shadow: 0 0 10px rgba(255, 215, 0, 0.6); }
 
 .review-deep-card { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; }
@@ -1057,7 +1086,7 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 .drill-question-box { font-size: 11.5px; font-weight: 800; color: #ffffff; line-height: 1.35; margin-top: 2px; flex-shrink: 0; }
 .drill-question-sub { font-size: 9.5px; color: #ecd08c; margin-top: 1px; }
 
-/* 検定解説ボックス：着手後に100%確実に展開表示 */
+/* 検定解説ボックス */
 .drill-feedback-box {
     display: none; border-radius: 6px; padding: 4px 7px; font-size: 10px; line-height: 1.4;
     margin-top: 2px; animation: popup-fade-in 0.25s ease forwards;
@@ -1344,8 +1373,8 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 .tribute-name { font-size: 8.5px; font-weight: 800; color: #fff4bd; }
 .tribute-msg { font-size: 7.5px; color: #d6cbba; line-height: 1.2; font-style: italic; }
 
-/* 📜 王宮戦績録モーダル */
-#archiveModal { max-width: 720px; max-height: 90dvh; display: flex; flex-direction: column; }
+/* 📜 王宮戦績録モーダル（保存・復元 ＆ 再現ボタンスタイル搭載） */
+#archiveModal { max-width: 740px; max-height: 90dvh; display: flex; flex-direction: column; }
 .archive-summary-container {
     display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;
     background: linear-gradient(135deg, rgba(32, 26, 16, 0.9) 0%, rgba(16, 13, 8, 0.96) 100%);
@@ -1400,12 +1429,21 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 .archive-toolbar-row1 { display: flex; gap: 6px; align-items: center; }
 .archive-toolbar-row1 select { flex: 1; font-size: 10px; padding: 3px 5px; min-height: 28px; height: 28px; }
 
-.archive-toolbar-row2 { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
-.archive-toolbar-row2-left { display: flex; gap: 6px; flex: 1; }
+.archive-toolbar-row2 { display: flex; gap: 6px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.archive-toolbar-row2-left { display: flex; gap: 6px; flex: 1; min-width: 220px; }
 .archive-toolbar-row2-left select { flex: 1; font-size: 10px; padding: 3px 5px; min-height: 28px; height: 28px; }
+.archive-toolbar-row2-right { display: flex; gap: 4px; align-items: center; }
+
+.btn-archive-data {
+    font-size: 9.5px; font-weight: 800; padding: 3.5px 7px; border-radius: 6px;
+    background: linear-gradient(180deg, #2a2e3d 0%, #151822 100%); border: 1px solid rgba(212, 167, 72, 0.45);
+    color: #fff4bd; cursor: pointer; transition: all 0.2s ease; white-space: nowrap;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.6);
+}
+.btn-archive-data:hover { border-color: #ffd700; color: #fff; transform: translateY(-1px); }
 
 .btn-clear-archive {
-    font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px;
+    font-size: 9.5px; font-weight: 800; padding: 3.5px 7px; border-radius: 6px;
     background: linear-gradient(180deg, #441818 0%, #200a0a 100%); border: 1px solid #ff6b6b; color: #ffd0d0;
     cursor: pointer; transition: all 0.2s ease; white-space: nowrap; flex-shrink: 0;
     box-shadow: 0 2px 5px rgba(0,0,0,0.6);
@@ -1417,7 +1455,7 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
     border-radius: 8px; background: rgba(8, 10, 14, 0.85); min-height: 180px;
 }
 .archive-table {
-    width: 100%; border-collapse: collapse; font-size: 10px; text-align: left; min-width: 620px;
+    width: 100%; border-collapse: collapse; font-size: 10px; text-align: left; min-width: 660px;
     table-layout: fixed;
 }
 .archive-table th {
@@ -1431,14 +1469,15 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 }
 .archive-table tr:hover { background: rgba(255, 215, 0, 0.06); }
 
-.col-date   { width: 13.5%; }
-.col-opp    { width: 17%; }
-.col-color  { width: 8%; text-align: center; }
-.col-title  { width: 19%; }
-.col-score  { width: 11%; }
-.col-mode   { width: 9%; text-align: center; }
-.col-acc    { width: 11.5%; text-align: center !important; }
-.col-time   { width: 11%; }
+.col-date   { width: 12.5%; }
+.col-opp    { width: 16%; }
+.col-color  { width: 7.5%; text-align: center; }
+.col-title  { width: 17%; }
+.col-score  { width: 10%; }
+.col-mode   { width: 8.5%; text-align: center; }
+.col-acc    { width: 10.5%; text-align: center !important; }
+.col-time   { width: 10%; }
+.col-replay { width: 8%; text-align: center; }
 
 .archive-table td:nth-child(6) {
     text-align: center !important;
@@ -1449,9 +1488,20 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 }
 
 .archive-table th:nth-child(7),
-.archive-table td:nth-child(7) {
+.archive-table td:nth-child(7),
+.archive-table th:nth-child(9),
+.archive-table td:nth-child(9) {
     text-align: center !important;
 }
+
+.btn-archive-replay {
+    font-size: 9px; font-weight: 800; padding: 2.5px 6px; border-radius: 4px;
+    background: linear-gradient(180deg, #3a321a 0%, #1c170a 100%); border: 1px solid #ffd700;
+    color: #fff4bd; cursor: pointer; transition: all 0.2s ease; white-space: nowrap;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.6);
+}
+.btn-archive-replay:hover { background: #ffd700; color: #121008; transform: translateY(-1px); }
+.btn-archive-replay:disabled { opacity: 0.35; cursor: not-allowed; filter: grayscale(0.8); border-color: #666; color: #888; }
 
 .badge-win-gold {
     font-family: inherit; font-size: 9.5px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
