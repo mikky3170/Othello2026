@@ -52,8 +52,12 @@ let isSimulatingDrillMistake = false;
 let isIfBranching = false;
 let ifBranchOriginalStepIndex = 0;
 
+/* 講義・音声朗読状態 */
 let currentLectureId = null;
 let currentLectureStepIndex = 0;
+let isSpeakingLecture = false;
+
+/* 検定状態 */
 let currentDrillQuestionIndex = 1;
 let initialDrillBoardSnapshot = null;
 let currentDrillBeforeBlackStones = 0;
@@ -147,6 +151,7 @@ const DOM = {
     /* 講義モード用 */
     lectureTopicBadge: document.getElementById("lectureTopicBadge"),
     lectureStepIndicator: document.getElementById("lectureStepIndicator"),
+    btnLectureSpeech: document.getElementById("btnLectureSpeech"),
     lectureTitleText: document.getElementById("lectureTitleText"),
     lectureDescText: document.getElementById("lectureDescText"),
     lectureExplainBox: document.getElementById("lectureExplainBox"),
@@ -310,6 +315,10 @@ function playBuzzerSound() {
     playTone(180, "sawtooth", 0.2, 0.18);
     setTimeout(() => playTone(140, "sawtooth", 0.28, 0.2), 160);
 }
+function playSuboptimalSound() {
+    playTone(440, "sine", 0.15, 0.16);
+    setTimeout(() => playTone(392, "sine", 0.22, 0.14), 130);
+}
 function playDrawSound() {
     playTone(392.00, "sine", 0.22, 0.18);
     setTimeout(() => playTone(440.00, "sine", 0.35, 0.18), 180);
@@ -319,6 +328,7 @@ document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
         if (bgm && !bgm.paused) bgm.pause();
         if (audioCtx && audioCtx.state === "running") audioCtx.suspend().catch(() => {});
+        stopLectureSpeech();
     } else {
         if (bgm && !isMuted && !gameOver) bgm.play().catch(() => {});
         if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
@@ -327,6 +337,7 @@ document.addEventListener("visibilitychange", () => {
 
 window.addEventListener("pagehide", () => {
     if (bgm && !bgm.paused) bgm.pause();
+    stopLectureSpeech();
 });
 
 /* ==========================================================================
@@ -531,8 +542,13 @@ function isStrictNakawari(flips, targetBoard) {
   【起動時厳密自己診断エンジン（ValidateAcademyData）】
 ========================================================================== */
 function validateAcademyData() {
-    console.group("🛡️【オセロアカデミー 厳密数理自己診断テスト】");
+    console.group("🛡️【オセロアカデミー 厳密数理自己診断テスト Ver 1.0.5】");
     let errorCount = 0;
+
+    if (typeof SYSTEM_VERSION_INFO === "undefined") {
+        console.error("❌ エラー: othello_version.js が読み込まれていないか、SYSTEM_VERSION_INFO が未定義です！");
+        errorCount++;
+    }
 
     if (typeof DRILL_QUESTIONS !== "undefined") {
         DRILL_QUESTIONS.forEach(q => {
@@ -572,6 +588,16 @@ function validateAcademyData() {
                             console.error(`❌ 検定問${q.id} 数理矛盾: 正解手後の相手手数(${correctOppMoves})が悪手後(${mistakeOppMoves})以下になっていません！`);
                             errorCount++;
                         }
+                    }
+                });
+            }
+
+            if (q.subOptimal) {
+                Object.keys(q.subOptimal).forEach(key => {
+                    const [sr, sc] = key.split(",").map(Number);
+                    if (!canPlace(sr, sc, q.turn, testBoard)) {
+                        console.error(`❌ 検定問${q.id} 次善手定義エラー: [${sr},${sc}] (${toNotation(sr,sc)}) が合法手ではありません！`);
+                        errorCount++;
                     }
                 });
             }
@@ -637,7 +663,7 @@ function validateAcademyData() {
     }
 
     if (errorCount === 0) {
-        console.log("✅【全15問・全講義・全定石の完全適合確認】すべての正解手・悪手・定石は合法であり、数理整合は100%です。");
+        console.log("✅【全15問・全講義・全定石の完全適合確認】バージョンモジュール分離、全講義ステップ、全検定（最善・悪手・次善手）の数理整合は100%です。");
     } else {
         console.warn(`⚠️ 合計 ${errorCount} 箇所の数理エラーが検知されました。データを点検してください。`);
     }
@@ -817,6 +843,7 @@ function updateOpponentStageUI(showBanner = false) {
     const charId = char.id || 1;
 
     document.body.className = `stage-theme-${charId}`;
+    if (isLectureMode) document.body.classList.add("is-lecture-mode");
 
     if (DOM.opponentName) DOM.opponentName.textContent = char.name;
     if (DOM.opponentTitle) DOM.opponentTitle.textContent = char.rankLabel;
@@ -1427,6 +1454,7 @@ function undoMove() {
   【ゲーム開始・初期化】
 ========================================================================== */
 function startGame() {
+    stopLectureSpeech();
     gameSessionId++;
     if (cpuInitTimerId) {
         clearTimeout(cpuInitTimerId);
@@ -1466,6 +1494,8 @@ function startGame() {
     isLectureMode = false;
     isSimulatingDrillMistake = false;
     isIfBranching = false;
+
+    document.body.classList.remove("is-lecture-mode");
 
     if (DOM.reviewModePanel) {
         DOM.reviewModePanel.classList.remove("show", "is-branching-world");
@@ -1544,6 +1574,7 @@ function saveMainGameSnapshotIfNotSaved() {
 }
 
 function restoreMainGameState() {
+    stopLectureSpeech();
     isReviewMode = false;
     isDrillMode = false;
     isLectureMode = false;
@@ -1551,6 +1582,7 @@ function restoreMainGameState() {
     isIfBranching = false;
     gameSessionId++;
 
+    document.body.classList.remove("is-lecture-mode");
     clearDrillBadges();
     clearMobilityMarkers();
 
@@ -1678,8 +1710,77 @@ function showDoubleMobilityMarkers(oppMarkerType = "before") {
 }
 
 /* ==========================================================================
-  【📖 盤面動的ビジュアル講義エンジン】
+  【📖 盤面動的ビジュアル講義 ＆ 音声朗読エンジン】
 ========================================================================== */
+function stopLectureSpeech() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+    }
+    isSpeakingLecture = false;
+    if (DOM.btnLectureSpeech) {
+        DOM.btnLectureSpeech.textContent = "🔊 朗読";
+        DOM.btnLectureSpeech.classList.remove("speaking");
+    }
+}
+
+function toggleLectureSpeech() {
+    if (isSpeakingLecture) {
+        stopLectureSpeech();
+        return;
+    }
+
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        alert("お使いのブラウザは音声朗読に対応していません。");
+        return;
+    }
+
+    const lecture = LESSON_LECTURES[currentLectureId];
+    if (!lecture) return;
+
+    let textToSpeak = "";
+    if (DOM.lectureTitleText) textToSpeak += DOM.lectureTitleText.textContent + "。\n";
+    if (DOM.lectureDescText) textToSpeak += DOM.lectureDescText.textContent + "。\n";
+    if (DOM.lectureExplainBox) textToSpeak += DOM.lectureExplainBox.textContent + "。\n";
+
+    textToSpeak = textToSpeak
+        .replace(/[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "")
+        .replace(/[①-⑩❶-❿⭕❌⚠️💡💎⚖️🌱🧱👑📖]/g, "")
+        .replace(/➔/g, "から")
+        .replace(/\n+/g, " ");
+
+    if (!textToSpeak.trim()) return;
+
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(textToSpeak);
+    utter.lang = "ja-JP";
+    utter.rate = 1.05;
+    utter.pitch = 1.0;
+
+    utter.onstart = () => {
+        isSpeakingLecture = true;
+        if (DOM.btnLectureSpeech) {
+            DOM.btnLectureSpeech.textContent = "⏹️ 停止";
+            DOM.btnLectureSpeech.classList.add("speaking");
+        }
+    };
+    utter.onend = () => {
+        isSpeakingLecture = false;
+        if (DOM.btnLectureSpeech) {
+            DOM.btnLectureSpeech.textContent = "🔊 朗読";
+            DOM.btnLectureSpeech.classList.remove("speaking");
+        }
+    };
+    utter.onerror = () => {
+        isSpeakingLecture = false;
+        if (DOM.btnLectureSpeech) {
+            DOM.btnLectureSpeech.textContent = "🔊 朗読";
+            DOM.btnLectureSpeech.classList.remove("speaking");
+        }
+    };
+
+    window.speechSynthesis.speak(utter);
+}
+
 function startLectureMode(lectureId) {
     if (typeof LESSON_LECTURES === "undefined" || !LESSON_LECTURES[lectureId]) return;
 
@@ -1690,6 +1791,8 @@ function startLectureMode(lectureId) {
     isLectureMode = true;
     currentLectureId = lectureId;
     currentLectureStepIndex = 1;
+
+    document.body.classList.add("is-lecture-mode");
 
     closeDrillCourseModal();
     closeTermPopup();
@@ -1718,6 +1821,7 @@ function loadLectureState() {
 }
 
 function applyLectureStep(targetStepIdx, shouldAnimate = true) {
+    stopLectureSpeech();
     const lecture = LESSON_LECTURES[currentLectureId];
     if (!lecture) return;
 
@@ -1815,26 +1919,31 @@ function applyLectureStep(targetStepIdx, shouldAnimate = true) {
     clearDrillBadges();
     clearMobilityMarkers();
 
-    if (lastStepApplied && lastStepApplied.move) {
-        const [r, c] = lastStepApplied.move;
+    if (lastStepApplied) {
+        if (lastStepApplied.move) {
+            const [r, c] = lastStepApplied.move;
 
-        if (shouldAnimate) {
-            animateMoveExecution(r, c, lastStepApplied.player, lastFlips);
+            if (shouldAnimate) {
+                animateMoveExecution(r, c, lastStepApplied.player, lastFlips);
+            }
+
+            lastFlips.forEach(([fr, fc]) => {
+                const flippedCell = getBoardCell(fr, fc);
+                if (flippedCell) {
+                    flippedCell.classList.add("lecture-flipped-highlight");
+                }
+            });
+
+            const badgeType = (lastStepApplied.player === BLACK) ? "player" : "cpu";
+            const badgeText = (lastStepApplied.resetAndPlayNakawari) ? "🌱 最善手" : ((lastStepApplied.player === BLACK) ? "⚫ 着手" : "⚪ 着手");
+            addDrillBadge(r, c, badgeType, badgeText);
+        } else if (lastStepApplied.focusMarkers) {
+            lastStepApplied.focusMarkers.forEach(m => {
+                const markType = (m.type === "good") ? "correct" : "player";
+                addDrillBadge(m.r, m.c, markType, m.label);
+            });
         }
 
-        lastFlips.forEach(([fr, fc]) => {
-            const flippedCell = getBoardCell(fr, fc);
-            if (flippedCell) {
-                flippedCell.classList.add("lecture-flipped-highlight");
-            }
-        });
-
-        const badgeType = (lastStepApplied.player === BLACK) ? "player" : "cpu";
-        const badgeText = (lastStepApplied.resetAndPlayNakawari) ? "🌱 中割り" : ((lastStepApplied.player === BLACK) ? "⚫ 着手" : "⚪ 着手");
-        addDrillBadge(r, c, badgeType, badgeText);
-    }
-
-    if (lastStepApplied) {
         if (lastStepApplied.showBeforeMobility) {
             showDoubleMobilityMarkers("before");
         } else if (lastStepApplied.showAfterMobility) {
@@ -1872,6 +1981,7 @@ function resetCurrentLecture() {
 window.resetCurrentLecture = resetCurrentLecture;
 
 function proceedToDrillFromLecture() {
+    stopLectureSpeech();
     const lecture = LESSON_LECTURES[currentLectureId];
     clearMobilityMarkers();
     const firstQId = (lecture && lecture.themeId) ? (lecture.themeId - 1) * 3 + 1 : 1;
@@ -1880,6 +1990,7 @@ function proceedToDrillFromLecture() {
 window.proceedToDrillFromLecture = proceedToDrillFromLecture;
 
 function returnToLectureFromDrill() {
+    stopLectureSpeech();
     if (typeof DRILL_QUESTIONS === "undefined") return;
     const qData = DRILL_QUESTIONS[currentDrillQuestionIndex - 1];
     const lecId = `lec-${qData.themeId}`;
@@ -1890,6 +2001,7 @@ window.returnToLectureFromDrill = returnToLectureFromDrill;
 
 function exitLectureMode() {
     if (!isLectureMode) return;
+    stopLectureSpeech();
     clearMobilityMarkers();
     playPlaceSound();
     restoreMainGameState();
@@ -1997,7 +2109,7 @@ function jumpToReviewStep(stepIndex) {
 window.jumpToReviewStep = jumpToReviewStep;
 
 /* ==========================================================================
-  【🎯 宮廷次の一手検定】
+  【🎯 宮廷次の一手検定：3段階納得判定化（最善・悪手・次善）】
 ========================================================================== */
 function addDrillBadge(r, c, type, text) {
     const cell = getBoardCell(r, c);
@@ -2013,8 +2125,8 @@ function addDrillBadge(r, c, type, text) {
 function clearDrillBadges() {
     if (!DOM.board) return;
     DOM.board.querySelectorAll(".drill-mark-badge").forEach(b => b.remove());
-    DOM.board.querySelectorAll(".drill-correct-pulse, .drill-wrong-shake, .lecture-flipped-highlight").forEach(el => {
-        el.classList.remove("drill-correct-pulse", "drill-wrong-shake", "lecture-flipped-highlight");
+    DOM.board.querySelectorAll(".drill-correct-pulse, .drill-wrong-shake, .drill-suboptimal-pulse, .lecture-flipped-highlight").forEach(el => {
+        el.classList.remove("drill-correct-pulse", "drill-wrong-shake", "drill-suboptimal-pulse", "lecture-flipped-highlight");
     });
 }
 
@@ -2145,7 +2257,7 @@ function loadDrillQuestion() {
     }
 
     setStatus("hint-thinking", `🎯 次の一手検定：第 ${qData.id} 問【${qData.title}】`);
-    if (DOM.speechText) DOM.speechText.textContent = `【第 ${qData.id} 問】${qData.themeName}の急所を見極めよ！ 理由を理解して着手するのじゃ！`;
+    if (DOM.speechText) DOM.speechText.textContent = `【第 ${qData.id} 問】${qData.themeName}の最善手を見極めよ！ 理由を理解して着手するのじゃ！`;
 
     board = Array.from({ length: 8 }, () => Array(8).fill(0));
     qData.setup(board);
@@ -2198,6 +2310,47 @@ async function handleDrillCellClick(r, c) {
     const oMovesBefore  = (oColor === BLACK) ? currentDrillBeforeBlackMoves : currentDrillBeforeWhiteMoves;
 
     if (!isCorrect) {
+        const isSubOptimal = (qData.subOptimal && qData.subOptimal[key]);
+
+        if (isSubOptimal) {
+            playSuboptimalSound();
+            const reasonText = qData.subOptimal[key];
+
+            drillAttemptHistory.push({
+                attemptNum: drillAttemptHistory.length + 1,
+                coord: toNotation(r, c),
+                r, c,
+                isSub: true,
+                reason: reasonText
+            });
+
+            showMoveToast("good", `△【${toNotation(r, c)}】は次善手です`);
+            setStatus("human-turn", `△ 致命傷は防げていますが、もっと相手の手数を減らせる『最善手』があります！`);
+            if (DOM.speechText) DOM.speechText.textContent = `「悪くはないが、まだ甘い！ さらに相手を追い詰める最善手を狙うのじゃ！」`;
+
+            const cell = getBoardCell(r, c);
+            if (cell) {
+                cell.classList.add("drill-suboptimal-pulse");
+                addDrillBadge(r, c, "suboptimal", "△ 次善");
+                setTimeout(() => {
+                    if (cell) cell.classList.remove("drill-suboptimal-pulse");
+                }, 900);
+            }
+
+            if (DOM.drillFeedbackBox) {
+                DOM.drillFeedbackBox.style.display = "block";
+                DOM.drillFeedbackBox.className = "drill-feedback-box suboptimal";
+                DOM.drillFeedbackTitle.textContent = "△ 惜しい！ 次善手です";
+                DOM.drillFeedbackReason.innerHTML = `
+                    <div>【${toNotation(r, c)}】：${reasonText}</div>
+                    <div style="font-size:9.5px; color:#ffd700; margin-top:3px; font-weight:800;">
+                        💡 もう一度別のマス（丸印）をタップして、最も相手の手数を削る『最善手』を探してみましょう！
+                    </div>
+                `;
+            }
+            return;
+        }
+
         playBuzzerSound();
 
         const simMistakeBoard = cloneBoard(board);
@@ -2217,21 +2370,36 @@ async function handleDrillCellClick(r, c) {
             attemptNum: drillAttemptHistory.length + 1,
             coord: toNotation(r, c),
             r, c,
+            isSub: false,
             yourPStones, yourOStones, yourOMoves,
             yourOMoveDiff,
             reason: reasonText
         });
 
-        showMoveToast("bad", `❌【${toNotation(r, c)}】は違う手です！`);
-        setStatus("lose", `❌ そこは違う手です！ 盤面をよく見て別のマス（丸印）を試してみましょう。`);
-        if (DOM.speechText) DOM.speechText.textContent = `「おっと、そこは違うぞ！ 別のマスをタップして試してみるのじゃ！」`;
+        showMoveToast("bad", `❌【${toNotation(r, c)}】は明確な悪手です！`);
+        setStatus("lose", `❌ そこは危険な手です！ 盤面をよく見て別のマス（丸印）を試してみましょう。`);
+        if (DOM.speechText) DOM.speechText.textContent = `「おっと、そこは罠だ！ 別のマスをタップして安全な手を探すのじゃ！」`;
 
         const cell = getBoardCell(r, c);
-        if (cell) cell.classList.add("drill-wrong-shake");
-        setTimeout(() => {
-            if (cell) cell.classList.remove("drill-wrong-shake");
-        }, 600);
+        if (cell) {
+            cell.classList.add("drill-wrong-shake");
+            addDrillBadge(r, c, "player", "❌ 悪手");
+            setTimeout(() => {
+                if (cell) cell.classList.remove("drill-wrong-shake");
+            }, 600);
+        }
 
+        if (DOM.drillFeedbackBox) {
+            DOM.drillFeedbackBox.style.display = "block";
+            DOM.drillFeedbackBox.className = "drill-feedback-box wrong";
+            DOM.drillFeedbackTitle.textContent = "❌ 危険！ 悪手です";
+            DOM.drillFeedbackReason.innerHTML = `
+                <div>【${toNotation(r, c)}】：${reasonText}</div>
+                <div style="font-size:9.5px; color:#ffadad; margin-top:3px; font-weight:800;">
+                    💡 別のマス（丸印）をタップして、安全な最善手を見つけましょう！
+                </div>
+            `;
+        }
         return;
     }
 
@@ -2248,7 +2416,7 @@ async function handleDrillCellClick(r, c) {
     const placedCell = getBoardCell(r, c);
     if (placedCell) {
         placedCell.classList.add("drill-correct-pulse");
-        addDrillBadge(r, c, "correct", "⭕ 正解！");
+        addDrillBadge(r, c, "correct", "🌟 最善手！");
     }
 
     showDoubleMobilityMarkers("good");
@@ -2267,7 +2435,7 @@ async function handleDrillCellClick(r, c) {
         <div class="drill-mobility-compare-box">
             <div class="drill-compare-section section-single-correct">
                 <div class="drill-compare-header">
-                    <span>📊【正解手（${toNotation(r, c)}）の着手結果】</span>
+                    <span>📊【最善手（${toNotation(r, c)}）の着手結果】</span>
                     <span>⭕ 理想的な手番コントロール</span>
                 </div>
                 <div class="drill-compare-row">
@@ -2287,18 +2455,17 @@ async function handleDrillCellClick(r, c) {
         attemptsHtml = `
             <div class="drill-attempt-history-box">
                 <div class="drill-attempt-title">
-                    <span>🔍【あなたが試した手と正解手の比較】</span>
+                    <span>🔍【あなたが試した手と最善手の比較】</span>
                     <span>（${drillAttemptHistory.length} 回の試行）</span>
                 </div>
                 ${drillAttemptHistory.map(att => `
-                    <div class="drill-attempt-item">
-                        <b>第 ${att.attemptNum} 試行【${att.coord}】（❌ 悪手）：</b>
-                        相手の打てる場所が【${att.yourOMoves}箇所（${att.yourOMoveDiff > 0 ? '+' + att.yourOMoveDiff : att.yourOMoveDiff}）】に増えてしまう手でした。<br>
-                        ➔ ${att.reason}
+                    <div class="drill-attempt-item ${att.isSub ? 'suboptimal-attempt' : ''}">
+                        <b>第 ${att.attemptNum} 試行【${att.coord}】（${att.isSub ? '△ 次善' : '❌ 悪手'}）：</b>
+                        ${att.reason}
                     </div>
                 `).join("")}
                 <div style="font-size:9.5px; color:#ffd700; font-weight:800; margin-top:2px; line-height:1.4;">
-                    💡 <b>比較のまとめ：</b>間違えた手と比べると、正解の【${toNotation(r, c)}】がいかに相手の選択肢を狭め、自分を有利にしているかがよく分かりますね！
+                    💡 <b>比較のまとめ：</b>他の候補手と比べると、最善手【${toNotation(r, c)}】がいかに相手の手を厳しく制限し、自分の安全を保っているかが明確に分かりますね！
                 </div>
             </div>
         `;
@@ -2382,7 +2549,7 @@ window.exitDrillMode = exitDrillMode;
 
 /* ==========================================================================
   【宮廷思案所：新体系コンテンツ動的レンダリング & タブ共通制御】
-========================================================================== */
+========================================================================= */
 function switchGuideTab(tabId) {
     const manualTabBtns = document.querySelectorAll(".manual-tab-btn");
     const manualTabContents = document.querySelectorAll(".manual-tab-content");
@@ -2580,7 +2747,7 @@ function exportArchiveAndDrillData() {
         const archives = getArchiveLogs();
         loadDrillProgress();
         const payload = {
-            exportVersion: "1.0.4",
+            exportVersion: "1.0.5",
             exportDate: new Date().toISOString(),
             archives,
             drillPassedMap
@@ -2940,6 +3107,7 @@ function closeArchiveModal() {
   【終局処理】
 ========================================================================== */
 function endGame() {
+    stopLectureSpeech();
     gameOver = true;
     isBusy = false;
     gameSessionId++;
@@ -3469,6 +3637,10 @@ if (DOM.btnReviewExit) {
     });
 }
 
+if (DOM.btnLectureSpeech) {
+    DOM.btnLectureSpeech.addEventListener("click", toggleLectureSpeech);
+}
+
 if (DOM.btnRestartFromBeginning) {
     DOM.btnRestartFromBeginning.addEventListener("click", () => {
         if (DOM.endingModal) DOM.endingModal.classList.remove("show");
@@ -3617,6 +3789,7 @@ manualTabBtns.forEach(btn => {
 
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+        stopLectureSpeech();
         document.querySelectorAll(".dynasty-overlay.show, .royal-result-modal.show")
             .forEach(m => m.classList.remove("show"));
         document.body.classList.remove("modal-open-lock");
