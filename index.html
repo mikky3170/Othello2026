@@ -264,11 +264,14 @@
                 </div>
             </div>
 
-            <!-- ③ 📖 盤面動的ビジュアル講義コントロールカード（コマ送り対応） -->
+            <!-- ③ 📖 盤面動的ビジュアル講義コントロールカード（朗読ボタン搭載・コマ送り対応） -->
             <div class="lecture-control-card slot-mode-card" id="lectureControlCard">
                 <div class="lecture-header-nav">
                     <div class="lecture-topic-badge" id="lectureTopicBadge">📖 【第1奥義：Xマスの罠と角防衛】盤面講義</div>
-                    <span class="lecture-step-indicator" id="lectureStepIndicator">ステップ 0 / 3</span>
+                    <div class="lecture-header-right">
+                        <button type="button" class="btn-lecture-speech" id="btnLectureSpeech" title="講義の音声を朗読します">🔊 朗読</button>
+                        <span class="lecture-step-indicator" id="lectureStepIndicator">ステップ 0 / 3</span>
+                    </div>
                 </div>
                 <div class="lecture-body-box">
                     <div class="lecture-title-text" id="lectureTitleText">⚠️ 講義：Xマスの罠と角防衛のメカニズム</div>
@@ -766,15 +769,16 @@
         </div>
     </div>
 
-    <!-- フッター（代表バージョン管理箇所） -->
+    <!-- フッター（代表バージョン表示部・JS動的流し込み） -->
     <footer class="app-footer">
         <div class="footer-brand"><span>👑 OTHELLO 2026 AI SENSEI</span></div>
-        <div class="footer-version" id="versionBadge" title="歴代バージョン年代記を開く">Ver 1.0.4</div>
+        <div class="footer-version" id="versionBadge" title="歴代バージョン年代記を開く"></div>
     </footer>
 
     <div class="bottom-safe-space"></div>
 
-    <!-- 外部スクリプト読み込み -->
+    <!-- 外部スクリプト読み込み（独立バージョンマスター先行） -->
+    <script src="othello_version.js"></script>
     <script src="othello_data.js"></script>
     <script src="othello_ai_sensei_js.js"></script>
 </body>
