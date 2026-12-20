@@ -1,3 +1,4 @@
+
 /* ==========================================================================
   【オセロプログラム スタイルシート（バロック王朝美術デザイン）】
   ファイル名: othello_ai_sensei_css.css
@@ -475,6 +476,12 @@ header {
     flex-shrink: 0; width: fit-content;
 }
 
+/* 仮想分岐世界線：盤面全体のアンビエントオーラ */
+.dynasty-board-chassis.is-branching-world {
+    border-color: #2ecc71 !important;
+    box-shadow: 0 0 26px rgba(46, 204, 113, 0.65), inset 0 0 14px rgba(46, 204, 113, 0.4) !important;
+}
+
 #board {
     width: min(calc(100vw - 4px - var(--frame-pad) * 2), 42dvh);
     height: min(calc(100vw - 4px - var(--frame-pad) * 2), 42dvh);
@@ -916,30 +923,48 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
     display: none; background: linear-gradient(165deg, #1e1e28 0%, #101017 100%);
     border: 1.5px solid var(--amber-accent); border-radius: 12px; padding: 5px 8px 6px 8px;
     box-shadow: 0 0 20px rgba(229, 184, 66, 0.3); flex-direction: column; justify-content: space-between;
+    transition: border-color 0.4s ease, box-shadow 0.4s ease;
 }
 .review-mode-panel.show { display: flex; }
+
+/* 仮想分岐世界線：検討パネル全体のアンビエントオーラ */
+.review-mode-panel.is-branching-world {
+    border-color: #2ecc71 !important;
+    box-shadow: 0 0 24px rgba(46, 204, 113, 0.55), inset 0 0 10px rgba(46, 204, 113, 0.2) !important;
+}
+
 .review-header-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(212, 167, 72, 0.3); padding-bottom: 2px; flex-shrink: 0; }
 .review-step-label { font-size: 11px; font-weight: 900; color: #fae6b2; }
 .review-turn-info { font-family: 'Cinzel', serif; font-size: 10.5px; font-weight: 800; color: #fff2cc; }
 
-/* 📈 形勢推移ミニ折れ線グラフ */
+/* 📈 形勢推移ミニ折れ線グラフ（上下色分け・シーカー連動） */
 .review-trend-graph-wrap {
-    width: 100%; height: 20px; min-height: 20px; max-height: 20px;
-    background: rgba(8, 10, 16, 0.85); border: 1px solid rgba(212, 167, 72, 0.3);
+    width: 100%; height: 22px; min-height: 22px; max-height: 22px;
+    background: rgba(8, 10, 16, 0.95); border: 1px solid rgba(212, 167, 72, 0.4);
     border-radius: 4px; margin: 2px 0; overflow: hidden; position: relative;
-    cursor: pointer; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+    cursor: pointer; box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0,0,0,0.5);
     flex-shrink: 0;
 }
 .review-trend-graph-svg {
     width: 100%; height: 100%; display: block; overflow: visible;
 }
+.review-graph-area-upper {
+    fill: url(#areaGradientGold); pointer-events: none;
+}
+.review-graph-area-lower {
+    fill: url(#areaGradientBlue); pointer-events: none;
+}
 .review-graph-path {
     fill: none; stroke: url(#graphGoldGradient, #ffd700); stroke-width: 1.8;
-    stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px rgba(255, 215, 0, 0.5));
+    stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px rgba(255, 215, 0, 0.65));
+}
+.review-graph-seeker {
+    stroke: rgba(255, 255, 255, 0.85); stroke-dasharray: 2,1; pointer-events: none;
+    filter: drop-shadow(0 0 2px rgba(255,255,255,0.8));
 }
 .review-graph-marker {
     fill: #ffffff; stroke: #ffd700; stroke-width: 1.5;
-    filter: drop-shadow(0 0 4px #ffd700); transition: cx 0.2s ease, cy 0.2s ease;
+    filter: drop-shadow(0 0 5px #ffd700); transition: cx 0.15s ease, cy 0.15s ease;
 }
 
 .review-context-box {
@@ -1373,8 +1398,8 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 .tribute-name { font-size: 8.5px; font-weight: 800; color: #fff4bd; }
 .tribute-msg { font-size: 7.5px; color: #d6cbba; line-height: 1.2; font-style: italic; }
 
-/* 📜 王宮戦績録モーダル（保存・復元 ＆ 再現ボタンスタイル搭載） */
-#archiveModal { max-width: 740px; max-height: 90dvh; display: flex; flex-direction: column; }
+/* 📜 王宮戦績録モーダル（保存・復元 ＆ 高密度完全収容グリッド） */
+#archiveModal { max-width: 760px; max-height: 90dvh; display: flex; flex-direction: column; }
 .archive-summary-container {
     display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;
     background: linear-gradient(135deg, rgba(32, 26, 16, 0.9) 0%, rgba(16, 13, 8, 0.96) 100%);
@@ -1450,91 +1475,81 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 }
 .btn-clear-archive:hover { background: #662020; color: #fff; }
 
+/* 🌟 戦績テーブル：横スクロール完全撤廃・画面内均等収容の再設計 */
 .archive-table-wrap {
-    flex: 1; overflow-y: auto; overflow-x: auto; border: 1.5px solid rgba(212, 167, 72, 0.4);
-    border-radius: 8px; background: rgba(8, 10, 14, 0.85); min-height: 180px;
+    flex: 1; overflow-y: auto; overflow-x: hidden; border: 1.5px solid rgba(212, 167, 72, 0.4);
+    border-radius: 8px; background: rgba(8, 10, 14, 0.85); min-height: 180px; width: 100%;
 }
 .archive-table {
-    width: 100%; border-collapse: collapse; font-size: 10px; text-align: left; min-width: 660px;
+    width: 100%; border-collapse: collapse; font-size: 9.5px; text-align: left;
     table-layout: fixed;
 }
 .archive-table th {
     position: sticky; top: 0; background: linear-gradient(180deg, #2b3040 0%, #171a24 100%);
-    color: #ffd700; font-family: 'Cinzel', serif; font-size: 9.5px; font-weight: 900;
-    padding: 6px 5px; border-bottom: 2px solid var(--gold-border); white-space: nowrap; z-index: 5;
+    color: #ffd700; font-family: 'Cinzel', serif; font-size: 9px; font-weight: 900;
+    padding: 5px 3px; border-bottom: 2px solid var(--gold-border); white-space: nowrap; z-index: 5;
 }
+
+/* 6列の幅最適配分（合計100%・横スクロール完全ゼロ） */
+.col-date   { width: 16%; }
+.col-opp    { width: 23%; }
+.col-title  { width: 20%; }
+.col-score  { width: 14%; }
+.col-acc    { width: 15%; }
+.col-replay { width: 12%; text-align: center; }
+
 .archive-table td {
-    padding: 6px 4px; border-bottom: 1px solid rgba(212, 167, 72, 0.15); color: #f2ead8; vertical-align: middle;
-    line-height: 1.35;
+    padding: 4px 3px; border-bottom: 1px solid rgba(212, 167, 72, 0.15); color: #f2ead8; vertical-align: middle;
+    line-height: 1.25; overflow: hidden; word-break: break-word;
 }
-.archive-table tr:hover { background: rgba(255, 215, 0, 0.06); }
+.archive-table tr:hover { background: rgba(255, 215, 0, 0.08); }
 
-.col-date   { width: 12.5%; }
-.col-opp    { width: 16%; }
-.col-color  { width: 7.5%; text-align: center; }
-.col-title  { width: 17%; }
-.col-score  { width: 10%; }
-.col-mode   { width: 8.5%; text-align: center; }
-.col-acc    { width: 10.5%; text-align: center !important; }
-.col-time   { width: 10%; }
-.col-replay { width: 8%; text-align: center; }
-
-.archive-table td:nth-child(6) {
-    text-align: center !important;
-    text-overflow: clip !important;
-    overflow: visible !important;
-    padding-left: 1px;
-    padding-right: 1px;
-}
-
-.archive-table th:nth-child(7),
-.archive-table td:nth-child(7),
-.archive-table th:nth-child(9),
-.archive-table td:nth-child(9) {
+.archive-table th:last-child,
+.archive-table td:last-child {
     text-align: center !important;
 }
 
 .btn-archive-replay {
-    font-size: 9px; font-weight: 800; padding: 2.5px 6px; border-radius: 4px;
+    font-size: 9px; font-weight: 800; padding: 2.5px 5px; border-radius: 4px;
     background: linear-gradient(180deg, #3a321a 0%, #1c170a 100%); border: 1px solid #ffd700;
     color: #fff4bd; cursor: pointer; transition: all 0.2s ease; white-space: nowrap;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.6);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.6); line-height: 1.2; display: inline-flex; align-items: center; justify-content: center;
 }
 .btn-archive-replay:hover { background: #ffd700; color: #121008; transform: translateY(-1px); }
 .btn-archive-replay:disabled { opacity: 0.35; cursor: not-allowed; filter: grayscale(0.8); border-color: #666; color: #888; }
 
 .badge-win-gold {
-    font-family: inherit; font-size: 9.5px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
+    font-family: inherit; font-size: 9px; font-weight: 800; padding: 1.5px 4px; border-radius: 3px;
     background: linear-gradient(135deg, #d4a748 0%, #8c6218 100%); color: #ffffff;
-    border: 1px solid #ffd700; box-shadow: 0 1px 4px rgba(0,0,0,0.6); display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
-    white-space: normal; line-height: 1.25; word-break: break-all;
+    border: 1px solid #ffd700; box-shadow: 0 1px 3px rgba(0,0,0,0.6); display: inline-block;
+    white-space: nowrap; line-height: 1.15;
 }
 .badge-lose-dim {
-    font-family: inherit; font-size: 9.5px; font-weight: 700; padding: 2px 5px; border-radius: 4px;
+    font-family: inherit; font-size: 9px; font-weight: 700; padding: 1.5px 4px; border-radius: 3px;
     background: rgba(180, 40, 40, 0.3); color: #ffadad; border: 1px solid rgba(255, 100, 100, 0.4);
-    display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
-    white-space: normal; line-height: 1.25; word-break: break-all;
+    display: inline-block; white-space: nowrap; line-height: 1.15;
 }
 .badge-draw-dim {
-    font-family: inherit; font-size: 9.5px; font-weight: 700; padding: 2px 5px; border-radius: 4px;
+    font-family: inherit; font-size: 9px; font-weight: 700; padding: 1.5px 4px; border-radius: 3px;
     background: rgba(100, 100, 120, 0.3); color: #d0d0e0; border: 1px solid rgba(160, 160, 180, 0.4);
-    display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
-    white-space: normal; line-height: 1.25; word-break: break-all;
+    display: inline-block; white-space: nowrap; line-height: 1.15;
 }
 
 .badge-mode-standard {
-    width: 48px; height: 28px; box-sizing: border-box;
-    border-radius: 4px; display: inline-flex; flex-direction: column;
-    align-items: center; justify-content: center; text-align: center;
-    font-size: 8.5px; line-height: 1.15; margin: 0 auto; flex-shrink: 0;
+    display: inline-block; padding: 0.5px 3.5px; border-radius: 3px; font-size: 7.5px; line-height: 1.1; margin-top: 1.5px;
 }
 .badge-genuine-crown {
     background: linear-gradient(135deg, #ffd700 0%, #b38600 100%); color: #121008;
-    border: 1px solid #fff; box-shadow: 0 0 6px rgba(255, 215, 0, 0.8); font-weight: 900;
+    border: 1px solid #fff; box-shadow: 0 0 4px rgba(255, 215, 0, 0.6); font-weight: 900;
 }
 .badge-hinted {
     background: rgba(255, 255, 255, 0.08); color: #ecd08c; border: 1px solid rgba(212, 167, 72, 0.4);
     font-weight: 800;
+}
+
+.archive-turn-badge {
+    font-size: 8px; color: #d4c4a8; background: rgba(0,0,0,0.45); padding: 0.5px 3.5px;
+    border-radius: 3px; border: 1px solid rgba(212,167,72,0.25); display: inline-block; margin-top: 1px;
 }
 
 .archive-empty-placeholder { text-align: center; padding: 40px 10px; color: #8c8272; font-style: italic; font-size: 11px; }
@@ -1807,13 +1822,51 @@ footer.app-footer { width: 100%; max-width: 1200px; display: flex; justify-conte
 .footer-version { font-family: 'Cinzel', serif; font-size: 9.5px; font-weight: 700; color: #e5c378; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; padding: 1px 4px; border-radius: 4px; }
 .footer-version:hover { color: #ffffff; background: rgba(212, 167, 72, 0.2); text-shadow: 0 0 8px var(--gold-glow); }
 
-/* 横画面配置（PC・タブレット対応） */
+/* 横画面配置（PC・タブレット対応：王道2カラム構成 【左：盤面 ｜ 右：相手(上)＋操作(下)】） */
 @media (min-aspect-ratio: 1.05/1) and (min-width: 768px) {
-    .app-container { flex-direction: row; justify-content: center; align-items: center; gap: clamp(8px, 1.8vw, 24px); padding: 0 8px; }
-    .player-control-zone { order: 1; width: clamp(290px, 25vw, 370px); height: min(72dvh, 45vw); min-height: min(72dvh, 45vw); max-height: min(72dvh, 45vw); }
-    .board-zone { order: 2; margin: 0; width: auto; }
-    #board { width: min(72dvh, 45vw); height: min(72dvh, 45vw); }
-    .battle-gauge-container { width: min(72dvh, 45vw); margin-top: 0; }
-    .opponent-zone { order: 3; width: clamp(280px, 24vw, 360px); height: auto; max-height: none; }
-    .opponent-avatar-frame { width: clamp(84px, 8.5vw, 98px); height: clamp(110px, 11vw, 128px); }
+    .app-container {
+        display: grid;
+        grid-template-columns: auto minmax(340px, 430px);
+        grid-template-rows: auto auto;
+        grid-template-areas:
+            "board opponent"
+            "board control";
+        justify-content: center;
+        align-content: center;
+        align-items: center;
+        gap: clamp(8px, 1.4vw, 20px) clamp(14px, 2.2vw, 32px);
+        padding: 0 clamp(8px, 2vw, 24px);
+        width: 100%;
+        height: auto;
+        flex: 1;
+    }
+    .board-zone {
+        grid-area: board;
+        margin: 0;
+        width: auto;
+        align-self: center;
+    }
+    #board {
+        width: min(74dvh, 46vw, 600px);
+        height: min(74dvh, 46vw, 600px);
+    }
+    .battle-gauge-container {
+        width: min(74dvh, 46vw, 600px);
+        margin-top: -2px;
+        margin-bottom: 2px;
+    }
+    .opponent-zone {
+        grid-area: opponent;
+        width: 100%;
+        max-width: none;
+        align-self: end;
+        margin: 0;
+    }
+    .player-control-zone {
+        grid-area: control;
+        width: 100%;
+        max-width: none;
+        align-self: start;
+        margin: 0;
+    }
 }
