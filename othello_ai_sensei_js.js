@@ -551,7 +551,7 @@ function isStrictNakawari(flips, targetBoard) {
   【起動時厳密自己診断エンジン（ValidateAcademyData）】
 ========================================================================== */
 function validateAcademyData() {
-    console.group("🛡️【オセロアカデミー 厳密数理自己診断テスト Ver 1.0.6】");
+    console.group("🛡️【オセロアカデミー 厳密数理自己診断テスト Ver 1.0.7】");
     let errorCount = 0;
 
     if (typeof SYSTEM_VERSION_INFO === "undefined") {
@@ -854,6 +854,14 @@ function updateBalanceGauge(targetBoard = board) {
 function updateOpponentStageUI(showBanner = false) {
     const char = getCurrentCharacter();
     const charId = char.id || 1;
+
+    // 【重要】キャラクターの固有テーマカラーをCSS変数に動的注入（グローバル結合）
+    if (char.themeColor) {
+        document.documentElement.style.setProperty('--char-accent', char.themeColor);
+    }
+    if (char.themeGlow) {
+        document.documentElement.style.setProperty('--char-glow', char.themeGlow);
+    }
 
     document.body.className = `stage-theme-${charId}`;
     if (isLectureMode) document.body.classList.add("is-lecture-mode");
@@ -1796,6 +1804,13 @@ function toggleLectureSpeech() {
 ========================================================================== */
 function openVoiceConfigModal() {
     stopLectureSpeech();
+    const char = getCurrentCharacter();
+    if (char.themeColor) {
+        document.documentElement.style.setProperty('--char-accent', char.themeColor);
+    }
+    if (char.themeGlow) {
+        document.documentElement.style.setProperty('--char-glow', char.themeGlow);
+    }
     if (typeof OTHELLO_VOICEVOX !== "undefined") {
         OTHELLO_VOICEVOX.renderSpeakerCardsUI();
         OTHELLO_VOICEVOX.checkConnection();
