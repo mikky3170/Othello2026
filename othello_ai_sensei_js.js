@@ -138,7 +138,10 @@ const DOM = {
     btnStartReview: document.getElementById("btnStartReview"),
     reviewTrendGraphWrap: document.getElementById("reviewTrendGraphWrap"),
     reviewTrendGraphSvg: document.getElementById("reviewTrendGraphSvg"),
+    reviewGraphAreaUpper: document.getElementById("reviewGraphAreaUpper"),
+    reviewGraphAreaLower: document.getElementById("reviewGraphAreaLower"),
     reviewGraphPath: document.getElementById("reviewGraphPath"),
+    reviewGraphSeeker: document.getElementById("reviewGraphSeeker"),
     reviewGraphMarker: document.getElementById("reviewGraphMarker"),
 
     /* 講義モード用 */
@@ -1464,7 +1467,12 @@ function startGame() {
     isSimulatingDrillMistake = false;
     isIfBranching = false;
 
-    if (DOM.reviewModePanel) DOM.reviewModePanel.classList.remove("show");
+    if (DOM.reviewModePanel) {
+        DOM.reviewModePanel.classList.remove("show", "is-branching-world");
+    }
+    if (DOM.boardChassis) {
+        DOM.boardChassis.classList.remove("is-branching-world");
+    }
     if (DOM.drillControlCard) DOM.drillControlCard.classList.remove("show");
     if (DOM.lectureControlCard) DOM.lectureControlCard.classList.remove("show");
     if (DOM.normalControlCard) DOM.normalControlCard.style.display = "flex";
@@ -1551,7 +1559,12 @@ function restoreMainGameState() {
             .forEach(el => el.classList.remove("review-focus-cell", "review-bad-cell", "review-correct-cell"));
     }
 
-    if (DOM.reviewModePanel) DOM.reviewModePanel.classList.remove("show");
+    if (DOM.reviewModePanel) {
+        DOM.reviewModePanel.classList.remove("show", "is-branching-world");
+    }
+    if (DOM.boardChassis) {
+        DOM.boardChassis.classList.remove("is-branching-world");
+    }
     if (DOM.drillControlCard) DOM.drillControlCard.classList.remove("show");
     if (DOM.lectureControlCard) DOM.lectureControlCard.classList.remove("show");
     if (DOM.normalControlCard) DOM.normalControlCard.style.display = "flex";
@@ -2567,7 +2580,7 @@ function exportArchiveAndDrillData() {
         const archives = getArchiveLogs();
         loadDrillProgress();
         const payload = {
-            exportVersion: "1.0.3",
+            exportVersion: "1.0.4",
             exportDate: new Date().toISOString(),
             archives,
             drillPassedMap
@@ -2840,7 +2853,7 @@ function renderArchiveView() {
 
     DOM.archiveTableBody.innerHTML = "";
     if (filtered.length === 0) {
-        DOM.archiveTableBody.innerHTML = `<tr><td colspan="9" class="archive-empty-placeholder">該当する戦績データがありません</td></tr>`;
+        DOM.archiveTableBody.innerHTML = `<tr><td colspan="6" class="archive-empty-placeholder">該当する戦績データがありません</td></tr>`;
         return;
     }
 
@@ -2850,7 +2863,7 @@ function renderArchiveView() {
         let formattedTitle = r.dramaTitle || "";
         if (formattedTitle.includes("（")) {
             const parts = formattedTitle.split("（");
-            formattedTitle = `<span>${parts[0]}</span><span style="font-size:8.5px; opacity:0.9;">（${parts[1]}</span>`;
+            formattedTitle = `${parts[0]}<span style="font-size:7.5px; opacity:0.85;">（${parts[1]}</span>`;
         }
 
         let resBadge = "";
@@ -2859,50 +2872,48 @@ function renderArchiveView() {
         else resBadge = `<div class="badge-lose-dim">${formattedTitle}</div>`;
 
         const modeBadge = r.isGenuine
-            ? `<div class="badge-mode-standard badge-genuine-crown"><span>⚔️ 自力</span><span>真剣</span></div>`
-            : `<div class="badge-mode-standard badge-hinted"><span>💡 指南</span><span>受講</span></div>`;
+            ? `<div class="badge-mode-standard badge-genuine-crown">⚔️ 自力</div>`
+            : `<div class="badge-mode-standard badge-hinted">💡 指南</div>`;
 
         const [datePart, timePart] = (r.date || "").split(" ");
         const oppParts = (r.charName || "").split(" ");
-        const oppTitle = oppParts[0] || "";
         const oppPersonalName = oppParts[1] || r.charName;
 
-        const pColorIcon = (r.playerColor === BLACK) ? "⚫ 先手" : "⚪ 後手";
+        const pColorBadge = (r.playerColor === BLACK)
+            ? `<span class="archive-turn-badge">⚫ 先手</span>`
+            : `<span class="archive-turn-badge">⚪ 後手</span>`;
+
         const scoreLine1 = `${r.playerStones} vs ${r.cpuStones}`;
-        const scoreLine2 = `(${r.playerStones >= r.cpuStones ? "+" : "-"}${r.diff})`;
+        const scoreLine2 = `${r.playerStones >= r.cpuStones ? "+" : "-"}${r.diff} / ${r.totalTurns || 0}手`;
+
         const bestRateLine1 = `🎯 ${r.bestRate || 0}%`;
-        const bestRateLine2 = `<span style="font-size:8px; color:#a89b80;">(最善${r.bestCount}/悪${r.badCount})</span>`;
-        const timeLine1 = `⏱️ ${r.playerTimeStr}`;
-        const timeLine2 = `<span style="font-size:8.5px; color:#c7ba9f;">(${r.totalTurns}手)</span>`;
+        const timeLine2 = `⏱️ ${r.playerTimeStr}`;
 
         const hasReplay = (r.moves && Array.isArray(r.moves) && r.moves.length > 0);
         const replayBtnHtml = hasReplay
-            ? `<button type="button" class="btn-archive-replay" onclick="replayArchivedGame(${r.id})">🔍 再現</button>`
+            ? `<button type="button" class="btn-archive-replay" onclick="replayArchivedGame(${r.id})">⚔️ 再現</button>`
             : `<button type="button" class="btn-archive-replay" disabled title="旧バージョンの対局のため棋譜がありません">--</button>`;
 
         tr.innerHTML = `
             <td>
-                <div style="font-size:9.5px; color:#c7ba9f;">${datePart}</div>
-                <div style="font-size:8.5px; color:#8e8474;">${timePart || ""}</div>
+                <div style="font-size:8.5px; color:#c7ba9f;">${datePart}</div>
+                <div style="font-size:8px; color:#8e8474;">${timePart || ""}</div>
             </td>
             <td>
-                <div style="font-size:10px; font-weight:800; color:#ecd08c;">Lv.${r.charId} ${oppTitle}</div>
-                <div style="font-size:11px; font-weight:900; color:#fff4bd;">${oppPersonalName}</div>
+                <div style="font-size:10px; font-weight:900; color:#fff4bd; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Lv.${r.charId} ${oppPersonalName}</div>
+                <div>${pColorBadge}</div>
             </td>
-            <td style="font-size:9.5px; text-align:center; vertical-align:middle;">${pColorIcon}</td>
-            <td style="vertical-align:middle;">${resBadge}</td>
+            <td>
+                <div>${resBadge}</div>
+                <div>${modeBadge}</div>
+            </td>
             <td style="font-family:'Cinzel',serif; font-weight:800;">
-                <div style="font-size:11.5px; color:#fff4bd;">${scoreLine1}</div>
-                <div style="font-size:9px; color:#ecd08c;">${scoreLine2}</div>
-            </td>
-            <td style="vertical-align:middle; text-align:center;">${modeBadge}</td>
-            <td>
-                <div style="font-size:10px; font-weight:800; color:#ffd700;">${bestRateLine1}</div>
-                <div>${bestRateLine2}</div>
+                <div style="font-size:10.5px; color:#fff4bd;">${scoreLine1}</div>
+                <div style="font-size:8px; color:#ecd08c;">${scoreLine2}</div>
             </td>
             <td>
-                <div style="font-size:10px; color:#d1b888;">${timeLine1}</div>
-                <div>${timeLine2}</div>
+                <div style="font-size:9.5px; font-weight:800; color:#ffd700;">${bestRateLine1}</div>
+                <div style="font-size:8px; color:#d1b888;">${timeLine2}</div>
             </td>
             <td style="vertical-align:middle; text-align:center;">${replayBtnHtml}</td>
         `;
@@ -3141,6 +3152,13 @@ function exitReviewMode(openResultModal = false) {
     isReviewMode = false;
     isIfBranching = false;
 
+    if (DOM.reviewModePanel) {
+        DOM.reviewModePanel.classList.remove("is-branching-world");
+    }
+    if (DOM.boardChassis) {
+        DOM.boardChassis.classList.remove("is-branching-world");
+    }
+
     restoreMainGameState();
 
     if (openResultModal && DOM.royalResultModal) {
@@ -3154,16 +3172,21 @@ function renderReviewTrendGraph() {
 
     const totalSteps = gameStepLogs.length - 1;
     const svgWidth = 300;
-    const svgHeight = 22;
+    const svgHeight = 24;
+    const midY = svgHeight / 2;
     const paddingX = 6;
     const effWidth = svgWidth - (paddingX * 2);
 
     let pathD = "";
+    const points = [];
+
     for (let i = 0; i <= totalSteps; i++) {
         const step = gameStepLogs[i];
         const pct = calculatePlayerBalancePercent(step.board);
         const x = paddingX + (i / totalSteps) * effWidth;
         const y = svgHeight - ((pct - 10) / 80) * (svgHeight - 4) - 2;
+
+        points.push({ x, y, pct });
 
         if (i === 0) pathD += `M ${x.toFixed(1)} ${y.toFixed(1)}`;
         else pathD += ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
@@ -3171,16 +3194,47 @@ function renderReviewTrendGraph() {
         if (i === reviewStepIndex) {
             DOM.reviewGraphMarker.setAttribute("cx", x.toFixed(1));
             DOM.reviewGraphMarker.setAttribute("cy", y.toFixed(1));
+            if (DOM.reviewGraphSeeker) {
+                DOM.reviewGraphSeeker.setAttribute("x1", x.toFixed(1));
+                DOM.reviewGraphSeeker.setAttribute("x2", x.toFixed(1));
+            }
         }
     }
 
     DOM.reviewGraphPath.setAttribute("d", pathD);
+
+    if (DOM.reviewGraphAreaUpper && DOM.reviewGraphAreaLower && points.length > 0) {
+        const firstPt = points[0];
+        const lastPt = points[points.length - 1];
+
+        let upperD = `M ${firstPt.x.toFixed(1)} ${midY.toFixed(1)} L ${firstPt.x.toFixed(1)} ${Math.min(midY, firstPt.y).toFixed(1)}`;
+        for (let i = 1; i < points.length; i++) {
+            upperD += ` L ${points[i].x.toFixed(1)} ${Math.min(midY, points[i].y).toFixed(1)}`;
+        }
+        upperD += ` L ${lastPt.x.toFixed(1)} ${midY.toFixed(1)} Z`;
+        DOM.reviewGraphAreaUpper.setAttribute("d", upperD);
+
+        let lowerD = `M ${firstPt.x.toFixed(1)} ${midY.toFixed(1)} L ${firstPt.x.toFixed(1)} ${Math.max(midY, firstPt.y).toFixed(1)}`;
+        for (let i = 1; i < points.length; i++) {
+            lowerD += ` L ${points[i].x.toFixed(1)} ${Math.max(midY, points[i].y).toFixed(1)}`;
+        }
+        lowerD += ` L ${lastPt.x.toFixed(1)} ${midY.toFixed(1)} Z`;
+        DOM.reviewGraphAreaLower.setAttribute("d", lowerD);
+    }
 }
 
 function applyReviewStep(index) {
     if (index < 0 || index >= gameStepLogs.length) return;
     reviewStepIndex = index;
     isIfBranching = false;
+
+    if (DOM.reviewModePanel) {
+        DOM.reviewModePanel.classList.remove("is-branching-world");
+    }
+    if (DOM.boardChassis) {
+        DOM.boardChassis.classList.remove("is-branching-world");
+    }
+
     if (DOM.btnReviewIfBranch) {
         DOM.btnReviewIfBranch.textContent = "🌱 もしも";
         DOM.btnReviewIfBranch.classList.remove("is-branching");
@@ -3190,7 +3244,10 @@ function applyReviewStep(index) {
     board = cloneBoard(step.board);
 
     const totalSteps = gameStepLogs.length - 1;
-    if (DOM.reviewTurnInfo) DOM.reviewTurnInfo.textContent = `第 ${index} 手 / 全 ${totalSteps} 手`;
+    const currentPct = calculatePlayerBalancePercent(board);
+    if (DOM.reviewTurnInfo) {
+        DOM.reviewTurnInfo.textContent = `第 ${index} 手 / 全 ${totalSteps} 手（形勢: ${currentPct}%）`;
+    }
 
     if (DOM.btnReviewPrev) DOM.btnReviewPrev.disabled = (index === 0);
     if (DOM.btnReviewNext) DOM.btnReviewNext.disabled = (index === totalSteps);
@@ -3264,15 +3321,23 @@ function toggleReviewIfBranch() {
     } else {
         isIfBranching = true;
         ifBranchOriginalStepIndex = reviewStepIndex;
+
+        if (DOM.reviewModePanel) {
+            DOM.reviewModePanel.classList.add("is-branching-world");
+        }
+        if (DOM.boardChassis) {
+            DOM.boardChassis.classList.add("is-branching-world");
+        }
+
         if (DOM.btnReviewIfBranch) {
             DOM.btnReviewIfBranch.textContent = "↺ 復帰";
             DOM.btnReviewIfBranch.classList.add("is-branching");
         }
         if (DOM.reviewContextBox) {
             DOM.reviewContextBox.innerHTML = `
-                <div style="color:#5ef7a2; font-weight:800;">
-                    🌱【If分岐シミュレーター起動】<br>
-                    盤面の打てるマス（丸印）をタップすると、その手を試行してAIが1手応手します。「↺ 復帰」で本筋へ戻れます。
+                <div style="color:#5ef7a2; font-weight:800; line-height:1.45;">
+                    🌱【If分岐シミュレーター：仮想実験中】<br>
+                    <span style="font-size:9.5px; color:#fff4bd;">盤面の打てるマス（丸印）をタップすると、その手を試行してAIが1手応手します。本筋の棋譜を壊すことなく何度でも試せます。「↺ 復帰」で戻れます。</span>
                 </div>
             `;
         }
@@ -3293,11 +3358,17 @@ async function handleIfBranchCellClick(r, c) {
     updateBalanceGauge(board);
     drawBoard();
 
+    const yourCoord = toNotation(r, c);
     if (DOM.reviewContextBox) {
-        DOM.reviewContextBox.innerHTML = `<div>あなた【${toNotation(r, c)}】に仮想着手（${flips.length}枚反転）。相手AIが思案中...</div>`;
+        DOM.reviewContextBox.innerHTML = `
+            <div style="line-height:1.4;">
+                あなた【${yourCoord}】に仮想着手（${flips.length}枚反転）。<br>
+                <span style="color:#ffd700;">⏱️ 相手AIが思考して応手しています...</span>
+            </div>
+        `;
     }
 
-    await sleep(500);
+    await sleep(550);
 
     const opp = opposite(humanColor);
     const oppMoves = getValidMoves(opp, board);
@@ -3321,17 +3392,23 @@ async function handleIfBranchCellClick(r, c) {
         updateBalanceGauge(board);
         drawBoard();
 
+        const oppCoord = toNotation(bestOppMove[0], bestOppMove[1]);
         if (DOM.reviewContextBox) {
             DOM.reviewContextBox.innerHTML = `
-                <div style="font-size:10px; line-height:1.4;">
-                    あなた【${toNotation(r, c)}】 ➔ 相手AI【${toNotation(bestOppMove[0], bestOppMove[1])}】（${oppFlips.length}枚反転）で応手しました。<br>
-                    <span style="color:#ffd700;">💡 この分岐の展開を研究してみましょう。「↺ 復帰」で本筋へ戻れます。</span>
+                <div style="font-size:9.5px; line-height:1.4;">
+                    <b>🌱【分岐結果対比】</b><br>
+                    あなた【${yourCoord}】（${flips.length}枚） ➔ 相手AI【${oppCoord}】（${oppFlips.length}枚）で応手。<br>
+                    <span style="color:#5ef7a2;">💡 この変化での主導権を確認してください。「↺ 復帰」で元の本筋へ戻れます。</span>
                 </div>
             `;
         }
     } else {
         if (DOM.reviewContextBox) {
-            DOM.reviewContextBox.innerHTML = `<div>あなた【${toNotation(r, c)}】に着手。相手はパスとなります！</div>`;
+            DOM.reviewContextBox.innerHTML = `
+                <div style="font-size:10px; line-height:1.4; color:#5ef7a2;">
+                    🎉 あなた【${yourCoord}】に着手した結果、相手は打つ手がなく<b>完全パス</b>となりました！ 絶好の急所です！
+                </div>
+            `;
         }
     }
 
