@@ -1317,96 +1317,111 @@ body.is-lecture-mode .lecture-explain-box {
 }
 .profile-section-title { font-size: 11px; font-weight: 900; color: #ffd700; margin-bottom: 2px; }
 
-/* 🎙️ VOICEVOX 読み上げ音声設定モーダル（将棋王準拠 10大話者セレクター） */
+/* 🎙️ VOICEVOX 読み上げ音声設定モーダル（バロック西洋宮廷美術 ＆ ステージテーマ動的連動） */
 .voicevox-config-modal {
-    max-width: 580px;
+    max-width: 640px;
+    border: 2.5px solid var(--char-accent);
+    box-shadow: 0 0 35px var(--char-glow), 0 20px 60px rgba(0, 0, 0, 0.95);
+    background: linear-gradient(160deg, rgba(24, 28, 40, 0.98) 0%, rgba(14, 16, 24, 0.99) 60%, rgba(7, 8, 12, 0.99) 100%);
+    transition: border-color 0.5s ease, box-shadow 0.5s ease;
 }
+
 .voicevox-status-bar {
-    display: flex; align-items: center; gap: 7px;
-    background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(212, 167, 72, 0.35);
-    border-radius: 6px; padding: 5px 10px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+    background: linear-gradient(135deg, rgba(0, 0, 0, 0.6) 0%, rgba(15, 18, 25, 0.7) 100%);
+    border: 1px solid rgba(212, 167, 72, 0.4);
+    border-radius: 8px; padding: 6px 12px; margin-bottom: 12px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 .status-lamp {
     width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0;
 }
 .status-lamp.online {
-    background: #2ecc71; box-shadow: 0 0 8px #2ecc71;
+    background: #2ecc71; box-shadow: 0 0 10px #2ecc71, 0 0 4px #ffffff;
 }
 .status-lamp.offline {
-    background: #f39c12; box-shadow: 0 0 8px #f39c12;
+    background: #f39c12; box-shadow: 0 0 10px #f39c12, 0 0 4px #ffffff;
 }
 .voicevox-status-text {
-    font-size: 10.5px; color: #ecd08c; font-weight: 700;
+    font-size: 11px; color: #fff2cc; font-weight: 800; letter-spacing: 0.02em;
 }
 
 .voicevox-selected-preview-card {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    background: linear-gradient(135deg, rgba(46, 36, 18, 0.85) 0%, rgba(22, 18, 10, 0.95) 100%);
-    border: 1.5px solid #ffd700; border-radius: 8px; padding: 7px 12px; margin-bottom: 10px;
-    box-shadow: 0 0 14px rgba(255, 215, 0, 0.3);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: linear-gradient(135deg, rgba(32, 26, 16, 0.95) 0%, rgba(16, 13, 8, 0.98) 100%);
+    border: 2px solid #ffd700; border-radius: 10px; padding: 8px 14px; margin-bottom: 12px;
+    box-shadow: 0 0 18px rgba(255, 215, 0, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.25);
 }
 .voicevox-preview-info {
-    display: flex; align-items: center; gap: 6px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
 .voice-role-badge {
-    font-size: 9.5px; font-weight: 900; color: #ffffff;
-    background: #8b1e1e; border: 1px solid #ff7777;
-    padding: 1.5px 6px; border-radius: 4px;
+    font-size: 10px; font-weight: 900; color: #ffffff;
+    background: linear-gradient(135deg, var(--char-accent) 0%, #681525 100%);
+    border: 1.2px solid rgba(255, 255, 255, 0.7);
+    padding: 2px 8px; border-radius: 5px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 6px var(--char-glow);
+    letter-spacing: 0.04em;
 }
 .voice-name-large {
-    font-size: 13.5px; font-weight: 900; color: #fff4bd;
+    font-size: 14.5px; font-weight: 900; color: #ffffff;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9); letter-spacing: 0.05em;
 }
 
 .btn-voice-sample {
-    font-size: 10px; font-weight: 900; padding: 4px 10px; border-radius: 6px;
+    font-size: 10.5px; font-weight: 900; padding: 5px 12px; border-radius: 7px;
     background: var(--pure-gold-btn); color: #121008; border: 1px solid #ffffff;
-    cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.6); transition: all 0.2s ease;
-    flex-shrink: 0;
+    cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.7), 0 0 8px rgba(255, 215, 0, 0.6);
+    transition: all 0.2s ease; flex-shrink: 0;
 }
-.btn-voice-sample:hover { transform: translateY(-1px); box-shadow: 0 0 8px #ffd700; }
+.btn-voice-sample:hover { transform: translateY(-1px); box-shadow: 0 0 14px #ffd700; }
 
 .voicevox-grid-desc {
-    font-size: 10.5px; color: #c9ba9f; margin-bottom: 8px;
+    font-size: 11px; color: #ecd08c; margin-bottom: 8px; font-weight: 700;
 }
 
-/* 10大話者カードグリッド（将棋王画像完全再現） */
+/* 10大話者カードグリッド（バロック宮廷美術調 5列×2段） */
 .voicevox-char-grid {
-    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px;
     width: 100%; box-sizing: border-box;
 }
 
-@media (max-width: 580px) {
+@media (max-width: 600px) {
     .voicevox-char-grid {
         grid-template-columns: repeat(2, 1fr);
-        gap: 5px;
+        gap: 6px;
     }
 }
 
 .voicevox-char-card {
-    background: linear-gradient(145deg, #1f1810 0%, #120e09 100%);
-    border: 1px solid #4a341e; border-radius: 6px;
-    padding: 6px 7px; cursor: pointer; transition: all 0.2s ease;
+    background: linear-gradient(145deg, rgba(28, 32, 44, 0.9) 0%, rgba(14, 16, 24, 0.95) 100%);
+    border: 1.5px solid rgba(212, 167, 72, 0.35); border-radius: 8px;
+    padding: 7px 8px; cursor: pointer; transition: all 0.22s ease;
     display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-    gap: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); position: relative;
+    gap: 4px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.7); position: relative;
+    box-sizing: border-box; overflow: hidden;
 }
 .voicevox-char-card:hover {
-    border-color: #ffd700; transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,0.8);
+    border-color: #ffd700; transform: translateY(-1.5px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8), 0 0 10px rgba(255, 215, 0, 0.4);
 }
 .voicevox-char-card.active {
-    background: linear-gradient(145deg, #441416 0%, #28080a 100%) !important;
-    border: 1.8px solid #ffffff !important;
-    box-shadow: 0 0 12px rgba(255, 255, 255, 0.8), 0 0 4px #ff4d4d, inset 0 0 8px rgba(255, 77, 77, 0.4) !important;
-    transform: translateY(-1px);
+    background: linear-gradient(145deg, rgba(46, 38, 24, 0.98) 0%, rgba(20, 16, 10, 0.98) 100%) !important;
+    border: 2px solid #ffd700 !important;
+    box-shadow: 0 0 16px var(--char-glow), 0 0 12px rgba(255, 215, 0, 0.8), inset 0 0 10px rgba(255, 215, 0, 0.3) !important;
+    transform: translateY(-1.5px);
 }
 
 .voicevox-char-role {
     font-size: 8px; font-weight: 900; color: #ffffff;
-    background: #8b1e1e; border: 1px solid rgba(255, 255, 255, 0.25);
-    padding: 0.5px 4px; border-radius: 3px; line-height: 1.2;
+    background: linear-gradient(135deg, rgba(140, 98, 24, 0.8) 0%, rgba(40, 28, 10, 0.9) 100%);
+    border: 1px solid rgba(212, 167, 72, 0.5);
+    padding: 1px 5px; border-radius: 3px; line-height: 1.25;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .voicevox-char-card.active .voicevox-char-role {
-    background: #a81c1c; border-color: #ffffff;
+    background: linear-gradient(135deg, var(--char-accent) 0%, #681525 100%);
+    border-color: #ffffff; box-shadow: 0 0 6px var(--char-glow);
 }
 
 .voicevox-char-name {
@@ -1415,7 +1430,7 @@ body.is-lecture-mode .lecture-explain-box {
     letter-spacing: 0.02em;
 }
 .voicevox-char-card.active .voicevox-char-name {
-    color: #ffffff; text-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+    color: #ffffff; text-shadow: 0 0 6px rgba(255, 215, 0, 0.8);
 }
 
 /* 📋 検定コース一覧モーダル */
