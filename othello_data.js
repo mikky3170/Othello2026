@@ -5,9 +5,14 @@
 
 const BLACK = 1, WHITE = 2;
 const SYSTEM_VERSION_INFO = {
-    version: "Ver 1.0.3",
+    version: "Ver 1.0.4",
     date: "2026/12/20",
     history: [
+        {
+            ver: "Ver 1.0.4",
+            date: "2026/12/20",
+            desc: "【戦績録UX最適化アップデート】戦績テーブルの横スクロール完全撤廃と全画面レスポンシブ収容を実現。列構成を全6列へスマートに再統合（手番・形式・手数・時間の2段組集約）し、左右の間延びを根本解消。"
+        },
         {
             ver: "Ver 1.0.3",
             date: "2026/12/20",
@@ -112,7 +117,7 @@ const STRATEGY_GUIDE_DATA = {
 const TERMS_DICTIONARY = {
     "Xマス": {
         title: "⚠️ 地雷マス（Xマス）",
-        desc: "角の斜め前（B2, G2, B7, G7）にある危険マス。角が空いている時にここに打つと、相手に角を取るための「踏み台」を渡してしまいます。",
+        desc: "角の斜め前（B2, G2, B7, G7）にある危険マス。角が空いている時にここに打つと、相手に角を取るための「踏み台」を自分から渡してしまいます。",
         tabSec: "term-sec-board", drillIndex: 1
     },
     "Cマス": {
