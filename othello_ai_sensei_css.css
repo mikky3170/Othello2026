@@ -1010,7 +1010,7 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 .deep-metrics-row { font-size: 10px; color: #fff4bd; background: rgba(0,0,0,0.4); padding: 2px 6px; border-radius: 4px; margin: 1px 0; }
 .deep-card-detail { font-size: 10px; color: #ecd08c; line-height: 1.4; }
 
-/* ③ 📖 講義コントロールカード（朗読ボタン搭載・コマ送り対応スタイル） */
+/* ③ 📖 講義コントロールカード（朗読ボタン・声設定ボタン搭載・コマ送り対応スタイル） */
 .lecture-control-card {
     display: none; background: linear-gradient(145deg, rgba(24, 28, 40, 0.98) 0%, rgba(12, 14, 22, 0.99) 100%);
     border: 2px solid #5ef7a2; border-radius: 12px; padding: 7px 10px;
@@ -1021,8 +1021,8 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 .lecture-control-card.show { display: flex; }
 .lecture-header-nav { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(46, 204, 113, 0.3); padding-bottom: 2px; flex-shrink: 0; }
 .lecture-topic-badge { font-size: 11px; font-weight: 900; color: #5ef7a2; display: inline-flex; align-items: center; gap: 4px; }
-.lecture-header-right { display: flex; align-items: center; gap: 6px; }
-.lecture-step-indicator { font-family: 'Cinzel', serif; font-size: 10px; font-weight: 900; color: #ffd700; }
+.lecture-header-right { display: flex; align-items: center; gap: 5px; }
+.lecture-step-indicator { font-family: 'Cinzel', serif; font-size: 10px; font-weight: 900; color: #ffd700; margin-left: 2px; }
 
 .btn-lecture-speech {
     font-size: 9px; font-weight: 900; padding: 2px 7px; border-radius: 12px;
@@ -1040,6 +1040,14 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
     from { box-shadow: 0 0 4px #e63946; }
     to { box-shadow: 0 0 12px #ff4d4d; }
 }
+
+.btn-lecture-voice-config {
+    font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08); border: 1.2px solid rgba(212, 167, 72, 0.45);
+    color: #ecd08c; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.6);
+    transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 2px;
+}
+.btn-lecture-voice-config:hover { border-color: #ffd700; color: #ffffff; background: rgba(255, 215, 0, 0.15); }
 
 .lecture-body-box { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0; margin: 2px 0; }
 .lecture-title-text { font-size: 12px; font-weight: 900; color: #ffffff; margin-top: 1px; flex-shrink: 0; }
@@ -1308,6 +1316,107 @@ body.is-lecture-mode .lecture-explain-box {
     box-shadow: 0 0 12px rgba(255, 215, 0, 0.25);
 }
 .profile-section-title { font-size: 11px; font-weight: 900; color: #ffd700; margin-bottom: 2px; }
+
+/* 🎙️ VOICEVOX 読み上げ音声設定モーダル（将棋王準拠 10大話者セレクター） */
+.voicevox-config-modal {
+    max-width: 580px;
+}
+.voicevox-status-bar {
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(212, 167, 72, 0.35);
+    border-radius: 6px; padding: 5px 10px; margin-bottom: 10px;
+}
+.status-lamp {
+    width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0;
+}
+.status-lamp.online {
+    background: #2ecc71; box-shadow: 0 0 8px #2ecc71;
+}
+.status-lamp.offline {
+    background: #f39c12; box-shadow: 0 0 8px #f39c12;
+}
+.voicevox-status-text {
+    font-size: 10.5px; color: #ecd08c; font-weight: 700;
+}
+
+.voicevox-selected-preview-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: linear-gradient(135deg, rgba(46, 36, 18, 0.85) 0%, rgba(22, 18, 10, 0.95) 100%);
+    border: 1.5px solid #ffd700; border-radius: 8px; padding: 7px 12px; margin-bottom: 10px;
+    box-shadow: 0 0 14px rgba(255, 215, 0, 0.3);
+}
+.voicevox-preview-info {
+    display: flex; align-items: center; gap: 6px;
+}
+.voice-role-badge {
+    font-size: 9.5px; font-weight: 900; color: #ffffff;
+    background: #8b1e1e; border: 1px solid #ff7777;
+    padding: 1.5px 6px; border-radius: 4px;
+}
+.voice-name-large {
+    font-size: 13.5px; font-weight: 900; color: #fff4bd;
+}
+
+.btn-voice-sample {
+    font-size: 10px; font-weight: 900; padding: 4px 10px; border-radius: 6px;
+    background: var(--pure-gold-btn); color: #121008; border: 1px solid #ffffff;
+    cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.6); transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+.btn-voice-sample:hover { transform: translateY(-1px); box-shadow: 0 0 8px #ffd700; }
+
+.voicevox-grid-desc {
+    font-size: 10.5px; color: #c9ba9f; margin-bottom: 8px;
+}
+
+/* 10大話者カードグリッド（将棋王画像完全再現） */
+.voicevox-char-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    width: 100%; box-sizing: border-box;
+}
+
+@media (max-width: 580px) {
+    .voicevox-char-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 5px;
+    }
+}
+
+.voicevox-char-card {
+    background: linear-gradient(145deg, #1f1810 0%, #120e09 100%);
+    border: 1px solid #4a341e; border-radius: 6px;
+    padding: 6px 7px; cursor: pointer; transition: all 0.2s ease;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+    gap: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); position: relative;
+}
+.voicevox-char-card:hover {
+    border-color: #ffd700; transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,0.8);
+}
+.voicevox-char-card.active {
+    background: linear-gradient(145deg, #441416 0%, #28080a 100%) !important;
+    border: 1.8px solid #ffffff !important;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.8), 0 0 4px #ff4d4d, inset 0 0 8px rgba(255, 77, 77, 0.4) !important;
+    transform: translateY(-1px);
+}
+
+.voicevox-char-role {
+    font-size: 8px; font-weight: 900; color: #ffffff;
+    background: #8b1e1e; border: 1px solid rgba(255, 255, 255, 0.25);
+    padding: 0.5px 4px; border-radius: 3px; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.voicevox-char-card.active .voicevox-char-role {
+    background: #a81c1c; border-color: #ffffff;
+}
+
+.voicevox-char-name {
+    font-size: 11px; font-weight: 900; color: #f7eed8;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;
+    letter-spacing: 0.02em;
+}
+.voicevox-char-card.active .voicevox-char-name {
+    color: #ffffff; text-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+}
 
 /* 📋 検定コース一覧モーダル */
 #drillCourseModal .dynasty-modal { max-width: 580px; }
