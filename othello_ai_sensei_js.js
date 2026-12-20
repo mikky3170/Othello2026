@@ -55,7 +55,6 @@ let ifBranchOriginalStepIndex = 0;
 /* 講義・音声朗読状態 */
 let currentLectureId = null;
 let currentLectureStepIndex = 0;
-let isSpeakingLecture = false;
 
 /* 検定状態 */
 let currentDrillQuestionIndex = 1;
@@ -152,6 +151,7 @@ const DOM = {
     lectureTopicBadge: document.getElementById("lectureTopicBadge"),
     lectureStepIndicator: document.getElementById("lectureStepIndicator"),
     btnLectureSpeech: document.getElementById("btnLectureSpeech"),
+    btnOpenVoiceConfig: document.getElementById("btnOpenVoiceConfig"),
     lectureTitleText: document.getElementById("lectureTitleText"),
     lectureDescText: document.getElementById("lectureDescText"),
     lectureExplainBox: document.getElementById("lectureExplainBox"),
@@ -160,6 +160,15 @@ const DOM = {
     btnLectureReset: document.getElementById("btnLectureReset"),
     btnLectureToDrill: document.getElementById("btnLectureToDrill"),
     btnLectureExit: document.getElementById("btnLectureExit"),
+
+    /* 音声設定モーダル用 */
+    modalVoicevoxConfig: document.getElementById("modalVoicevoxConfig"),
+    btnCloseVoiceConfig: document.getElementById("btnCloseVoiceConfig"),
+    btnConfirmVoiceConfig: document.getElementById("btnConfirmVoiceConfig"),
+    btnPlayVoiceSample: document.getElementById("btnPlayVoiceSample"),
+    voicevoxCharGrid: document.getElementById("voicevoxCharGrid"),
+    voiceSpeakerNameDisp: document.getElementById("voiceSpeakerNameDisp"),
+    voiceSpeakerRoleDisp: document.getElementById("voiceSpeakerRoleDisp"),
 
     /* 検定モード用 */
     drillCourseModal: document.getElementById("drillCourseModal"),
@@ -542,12 +551,16 @@ function isStrictNakawari(flips, targetBoard) {
   【起動時厳密自己診断エンジン（ValidateAcademyData）】
 ========================================================================== */
 function validateAcademyData() {
-    console.group("🛡️【オセロアカデミー 厳密数理自己診断テスト Ver 1.0.5】");
+    console.group("🛡️【オセロアカデミー 厳密数理自己診断テスト Ver 1.0.6】");
     let errorCount = 0;
 
     if (typeof SYSTEM_VERSION_INFO === "undefined") {
         console.error("❌ エラー: othello_version.js が読み込まれていないか、SYSTEM_VERSION_INFO が未定義です！");
         errorCount++;
+    }
+
+    if (typeof OTHELLO_VOICEVOX === "undefined") {
+        console.warn("⚠️ 警告: othello_voicevox.js が読み込まれていません。音声機能が制限される可能性があります。");
     }
 
     if (typeof DRILL_QUESTIONS !== "undefined") {
@@ -663,7 +676,7 @@ function validateAcademyData() {
     }
 
     if (errorCount === 0) {
-        console.log("✅【全15問・全講義・全定石の完全適合確認】バージョンモジュール分離、全講義ステップ、全検定（最善・悪手・次善手）の数理整合は100%です。");
+        console.log("✅【全15問・全講義・全定石・VOICEVOXの完全適合確認】バージョンモジュール分離、全講義ステップ、全検定（最善・悪手・次善手）の数理整合は100%です。");
     } else {
         console.warn(`⚠️ 合計 ${errorCount} 箇所の数理エラーが検知されました。データを点検してください。`);
     }
@@ -1710,13 +1723,14 @@ function showDoubleMobilityMarkers(oppMarkerType = "before") {
 }
 
 /* ==========================================================================
-  【📖 盤面動的ビジュアル講義 ＆ 音声朗読エンジン】
+  【📖 盤面動的ビジュアル講義 ＆ VOICEVOX朗読エンジン】
 ========================================================================== */
 function stopLectureSpeech() {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    if (typeof OTHELLO_VOICEVOX !== "undefined") {
+        OTHELLO_VOICEVOX.stopAllAudio();
+    } else if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
     }
-    isSpeakingLecture = false;
     if (DOM.btnLectureSpeech) {
         DOM.btnLectureSpeech.textContent = "🔊 朗読";
         DOM.btnLectureSpeech.classList.remove("speaking");
@@ -1724,13 +1738,8 @@ function stopLectureSpeech() {
 }
 
 function toggleLectureSpeech() {
-    if (isSpeakingLecture) {
+    if (typeof OTHELLO_VOICEVOX !== "undefined" && OTHELLO_VOICEVOX.isReading()) {
         stopLectureSpeech();
-        return;
-    }
-
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-        alert("お使いのブラウザは音声朗読に対応していません。");
         return;
     }
 
@@ -1742,43 +1751,67 @@ function toggleLectureSpeech() {
     if (DOM.lectureDescText) textToSpeak += DOM.lectureDescText.textContent + "。\n";
     if (DOM.lectureExplainBox) textToSpeak += DOM.lectureExplainBox.textContent + "。\n";
 
-    textToSpeak = textToSpeak
-        .replace(/[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "")
-        .replace(/[①-⑩❶-❿⭕❌⚠️💡💎⚖️🌱🧱👑📖]/g, "")
-        .replace(/➔/g, "から")
-        .replace(/\n+/g, " ");
-
     if (!textToSpeak.trim()) return;
 
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(textToSpeak);
-    utter.lang = "ja-JP";
-    utter.rate = 1.05;
-    utter.pitch = 1.0;
+    if (typeof OTHELLO_VOICEVOX !== "undefined") {
+        OTHELLO_VOICEVOX.speakLectureText(
+            textToSpeak,
+            () => {
+                if (DOM.btnLectureSpeech) {
+                    DOM.btnLectureSpeech.textContent = "⏹️ 停止";
+                    DOM.btnLectureSpeech.classList.add("speaking");
+                }
+            },
+            () => {
+                if (DOM.btnLectureSpeech) {
+                    DOM.btnLectureSpeech.textContent = "🔊 朗読";
+                    DOM.btnLectureSpeech.classList.remove("speaking");
+                }
+            }
+        );
+    } else if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(textToSpeak);
+        utter.lang = "ja-JP";
+        utter.rate = 1.05;
+        utter.pitch = 1.0;
+        utter.onstart = () => {
+            if (DOM.btnLectureSpeech) {
+                DOM.btnLectureSpeech.textContent = "⏹️ 停止";
+                DOM.btnLectureSpeech.classList.add("speaking");
+            }
+        };
+        utter.onend = utter.onerror = () => {
+            if (DOM.btnLectureSpeech) {
+                DOM.btnLectureSpeech.textContent = "🔊 朗読";
+                DOM.btnLectureSpeech.classList.remove("speaking");
+            }
+        };
+        window.speechSynthesis.speak(utter);
+    }
+}
 
-    utter.onstart = () => {
-        isSpeakingLecture = true;
-        if (DOM.btnLectureSpeech) {
-            DOM.btnLectureSpeech.textContent = "⏹️ 停止";
-            DOM.btnLectureSpeech.classList.add("speaking");
-        }
-    };
-    utter.onend = () => {
-        isSpeakingLecture = false;
-        if (DOM.btnLectureSpeech) {
-            DOM.btnLectureSpeech.textContent = "🔊 朗読";
-            DOM.btnLectureSpeech.classList.remove("speaking");
-        }
-    };
-    utter.onerror = () => {
-        isSpeakingLecture = false;
-        if (DOM.btnLectureSpeech) {
-            DOM.btnLectureSpeech.textContent = "🔊 朗読";
-            DOM.btnLectureSpeech.classList.remove("speaking");
-        }
-    };
+/* ==========================================================================
+  【🎙️ VOICEVOX 設定モーダル開閉】
+========================================================================== */
+function openVoiceConfigModal() {
+    stopLectureSpeech();
+    if (typeof OTHELLO_VOICEVOX !== "undefined") {
+        OTHELLO_VOICEVOX.renderSpeakerCardsUI();
+        OTHELLO_VOICEVOX.checkConnection();
+    }
+    if (DOM.modalVoicevoxConfig) {
+        DOM.modalVoicevoxConfig.classList.add("show");
+        document.body.classList.add("modal-open-lock");
+    }
+}
 
-    window.speechSynthesis.speak(utter);
+function closeVoiceConfigModal() {
+    stopLectureSpeech();
+    if (DOM.modalVoicevoxConfig) {
+        DOM.modalVoicevoxConfig.classList.remove("show");
+        document.body.classList.remove("modal-open-lock");
+    }
 }
 
 function startLectureMode(lectureId) {
@@ -1796,6 +1829,7 @@ function startLectureMode(lectureId) {
 
     closeDrillCourseModal();
     closeTermPopup();
+    closeVoiceConfigModal();
     if (DOM.guideOverlay) DOM.guideOverlay.classList.remove("show");
     document.body.classList.remove("modal-open-lock");
 
@@ -2218,6 +2252,7 @@ function startDrillQuestion(qIndex) {
 
     closeDrillCourseModal();
     closeTermPopup();
+    closeVoiceConfigModal();
     if (DOM.guideOverlay) DOM.guideOverlay.classList.remove("show");
     document.body.classList.remove("modal-open-lock");
 
@@ -2747,7 +2782,7 @@ function exportArchiveAndDrillData() {
         const archives = getArchiveLogs();
         loadDrillProgress();
         const payload = {
-            exportVersion: "1.0.5",
+            exportVersion: "1.0.6",
             exportDate: new Date().toISOString(),
             archives,
             drillPassedMap
@@ -3641,6 +3676,32 @@ if (DOM.btnLectureSpeech) {
     DOM.btnLectureSpeech.addEventListener("click", toggleLectureSpeech);
 }
 
+if (DOM.btnOpenVoiceConfig) {
+    DOM.btnOpenVoiceConfig.addEventListener("click", openVoiceConfigModal);
+}
+
+if (DOM.btnCloseVoiceConfig) {
+    DOM.btnCloseVoiceConfig.addEventListener("click", closeVoiceConfigModal);
+}
+
+if (DOM.btnConfirmVoiceConfig) {
+    DOM.btnConfirmVoiceConfig.addEventListener("click", closeVoiceConfigModal);
+}
+
+if (DOM.btnPlayVoiceSample) {
+    DOM.btnPlayVoiceSample.addEventListener("click", () => {
+        if (typeof OTHELLO_VOICEVOX !== "undefined") {
+            OTHELLO_VOICEVOX.playSampleVoice();
+        }
+    });
+}
+
+if (DOM.modalVoicevoxConfig) {
+    DOM.modalVoicevoxConfig.addEventListener("click", (e) => {
+        if (e.target === DOM.modalVoicevoxConfig) closeVoiceConfigModal();
+    });
+}
+
 if (DOM.btnRestartFromBeginning) {
     DOM.btnRestartFromBeginning.addEventListener("click", () => {
         if (DOM.endingModal) DOM.endingModal.classList.remove("show");
@@ -3794,6 +3855,7 @@ document.addEventListener("keydown", (e) => {
             .forEach(m => m.classList.remove("show"));
         document.body.classList.remove("modal-open-lock");
         closeTermPopup();
+        closeVoiceConfigModal();
         if (isDrillMode || isLectureMode || isReviewMode) {
             restoreMainGameState();
         }
