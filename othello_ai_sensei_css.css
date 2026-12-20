@@ -1,4 +1,3 @@
-
 /* ==========================================================================
   【オセロプログラム スタイルシート（バロック王朝美術デザイン）】
   ファイル名: othello_ai_sensei_css.css
@@ -663,6 +662,13 @@ header {
     80% { transform: translateX(3px); }
 }
 
+.drill-suboptimal-pulse {
+    box-shadow: inset 0 0 0 3px #f39c12, inset 0 0 20px rgba(243, 156, 18, 0.95) !important;
+    animation: drill-suboptimal-glow 0.8s infinite alternate !important;
+    background-color: rgba(243, 156, 18, 0.22) !important;
+}
+@keyframes drill-suboptimal-glow { from { filter: drop-shadow(0 0 3px #f39c12); } to { filter: drop-shadow(0 0 12px #ffffff); } }
+
 .drill-mark-badge {
     position: absolute; z-index: 35; font-size: 9px; font-weight: 900;
     padding: 1.5px 5px; border-radius: 4px; line-height: 1.15; pointer-events: none;
@@ -685,6 +691,10 @@ header {
 .drill-mark-cpu {
     background: #6c2d82; color: #fff4bd; border: 1.5px solid #ffd700;
     box-shadow: 0 0 14px rgba(255, 215, 0, 0.8), 0 2px 6px rgba(0,0,0,0.8);
+}
+.drill-mark-suboptimal {
+    background: #f39c12; color: #ffffff; border: 1.5px solid #ffffff;
+    box-shadow: 0 0 12px rgba(243, 156, 18, 0.9), 0 2px 6px rgba(0,0,0,0.8);
 }
 
 /* マーカー中央配置エンジン */
@@ -1000,7 +1010,7 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 .deep-metrics-row { font-size: 10px; color: #fff4bd; background: rgba(0,0,0,0.4); padding: 2px 6px; border-radius: 4px; margin: 1px 0; }
 .deep-card-detail { font-size: 10px; color: #ecd08c; line-height: 1.4; }
 
-/* ③ 📖 講義コントロールカード（コマ送り対応スタイル） */
+/* ③ 📖 講義コントロールカード（朗読ボタン搭載・コマ送り対応スタイル） */
 .lecture-control-card {
     display: none; background: linear-gradient(145deg, rgba(24, 28, 40, 0.98) 0%, rgba(12, 14, 22, 0.99) 100%);
     border: 2px solid #5ef7a2; border-radius: 12px; padding: 7px 10px;
@@ -1011,7 +1021,25 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 .lecture-control-card.show { display: flex; }
 .lecture-header-nav { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(46, 204, 113, 0.3); padding-bottom: 2px; flex-shrink: 0; }
 .lecture-topic-badge { font-size: 11px; font-weight: 900; color: #5ef7a2; display: inline-flex; align-items: center; gap: 4px; }
+.lecture-header-right { display: flex; align-items: center; gap: 6px; }
 .lecture-step-indicator { font-family: 'Cinzel', serif; font-size: 10px; font-weight: 900; color: #ffd700; }
+
+.btn-lecture-speech {
+    font-size: 9px; font-weight: 900; padding: 2px 7px; border-radius: 12px;
+    background: linear-gradient(135deg, rgba(30, 40, 55, 0.95) 0%, rgba(15, 20, 30, 0.98) 100%);
+    border: 1.2px solid #ffd700; color: #fff4bd; cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.6); transition: all 0.2s ease;
+    display: inline-flex; align-items: center; gap: 3px;
+}
+.btn-lecture-speech:hover { transform: translateY(-1px); box-shadow: 0 0 8px rgba(255, 215, 0, 0.6); }
+.btn-lecture-speech.speaking {
+    background: linear-gradient(135deg, #e63946 0%, #991b1b 100%);
+    border-color: #ffffff; color: #ffffff; animation: pulse-speaking 1.2s infinite alternate;
+}
+@keyframes pulse-speaking {
+    from { box-shadow: 0 0 4px #e63946; }
+    to { box-shadow: 0 0 12px #ff4d4d; }
+}
 
 .lecture-body-box { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0; margin: 2px 0; }
 .lecture-title-text { font-size: 12px; font-weight: 900; color: #ffffff; margin-top: 1px; flex-shrink: 0; }
@@ -1094,6 +1122,39 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
     flex: 0.7;
 }
 
+/* 講義モード専用の最適化レイアウト（スマホ縦画面時） */
+body.is-lecture-mode .opponent-zone,
+body.is-lecture-mode .battle-gauge-container {
+    display: none !important;
+}
+
+body.is-lecture-mode .app-container {
+    justify-content: flex-start;
+    gap: 4px;
+}
+
+body.is-lecture-mode .board-zone {
+    margin-top: 2px;
+}
+
+body.is-lecture-mode .player-control-zone {
+    flex: 1;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible;
+}
+
+body.is-lecture-mode .lecture-control-card {
+    position: relative !important;
+    height: 100% !important;
+    max-height: none !important;
+}
+
+body.is-lecture-mode .lecture-explain-box {
+    max-height: clamp(140px, 24dvh, 220px);
+}
+
 /* ④ 🎯 検定解答カード */
 .drill-control-card {
     display: none; background: linear-gradient(145deg, rgba(20, 24, 34, 0.98) 0%, rgba(10, 12, 18, 0.99) 100%);
@@ -1124,6 +1185,10 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
 .drill-feedback-box.wrong {
     display: block !important; background: rgba(48, 14, 14, 0.92); border: 1.5px solid #ff4d4d; color: #ffd8d8;
     box-shadow: 0 0 14px rgba(255, 77, 77, 0.45);
+}
+.drill-feedback-box.suboptimal {
+    display: block !important; background: rgba(48, 32, 10, 0.92); border: 1.5px solid #f39c12; color: #fdebd0;
+    box-shadow: 0 0 14px rgba(243, 156, 18, 0.45);
 }
 
 .drill-reason-act {
@@ -1185,6 +1250,9 @@ button { font-family: inherit; cursor: pointer; border-radius: 6px; transition: 
     font-size: 9px; line-height: 1.35; color: #ffd8d8;
     background: rgba(230, 57, 70, 0.12); border: 1px dashed rgba(230, 57, 70, 0.35);
     padding: 2.5px 5px; border-radius: 4px;
+}
+.drill-attempt-item.suboptimal-attempt {
+    color: #fdebd0; background: rgba(243, 156, 18, 0.12); border-color: rgba(243, 156, 18, 0.35);
 }
 .drill-attempt-item b { color: #ffffff; }
 
@@ -1868,5 +1936,25 @@ footer.app-footer { width: 100%; max-width: 1200px; display: flex; justify-conte
         max-width: none;
         align-self: start;
         margin: 0;
+    }
+
+    /* PC時の講義レイアウト最適化：相手ゾーン強制維持＆説明欄縦長拡張 */
+    body.is-lecture-mode .opponent-zone {
+        display: flex !important;
+    }
+    body.is-lecture-mode .battle-gauge-container {
+        display: flex !important;
+    }
+    body.is-lecture-mode .player-control-zone {
+        height: var(--slot-fixed-height) !important;
+        min-height: var(--slot-fixed-height) !important;
+        max-height: var(--slot-fixed-height) !important;
+    }
+    body.is-lecture-mode .lecture-control-card {
+        position: absolute !important;
+        height: 100% !important;
+    }
+    body.is-lecture-mode .lecture-explain-box {
+        max-height: clamp(80px, 11dvh, 110px);
     }
 }
