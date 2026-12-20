@@ -216,12 +216,36 @@
                     <div class="review-turn-info" id="reviewTurnInfo">第 0 手 / 全 0 手</div>
                 </div>
                 
-                <!-- 📈 形勢推移ミニ折れ線グラフコンテナ（タップジャンプ対応） -->
-                <div class="review-trend-graph-wrap" id="reviewTrendGraphWrap" title="折れ線上の点をタップしてその手番へ瞬時ジャンプ">
-                    <svg id="reviewTrendGraphSvg" class="review-trend-graph-svg" viewBox="0 0 300 22" preserveAspectRatio="none">
-                        <line x1="0" y1="11" x2="300" y2="11" stroke="rgba(255,255,255,0.2)" stroke-dasharray="2,2" stroke-width="1"></line>
+                <!-- 📈 形勢推移ミニ折れ線グラフコンテナ（タップジャンプ対応・上下エリア色分け・現在地シーカー搭載） -->
+                <div class="review-trend-graph-wrap" id="reviewTrendGraphWrap" title="グラフ上をタップすると該当手番へ瞬時ジャンプします">
+                    <svg id="reviewTrendGraphSvg" class="review-trend-graph-svg" viewBox="0 0 300 24" preserveAspectRatio="none">
+                        <defs>
+                            <linearGradient id="areaGradientGold" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#ffd700" stop-opacity="0.35" />
+                                <stop offset="100%" stop-color="#ffd700" stop-opacity="0.02" />
+                            </linearGradient>
+                            <linearGradient id="areaGradientBlue" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#3a86ff" stop-opacity="0.02" />
+                                <stop offset="100%" stop-color="#3a86ff" stop-opacity="0.30" />
+                            </linearGradient>
+                            <linearGradient id="graphGoldGradient" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stop-color="#ecd08c" />
+                                <stop offset="50%" stop-color="#ffffff" />
+                                <stop offset="100%" stop-color="#ffd700" />
+                            </linearGradient>
+                        </defs>
+                        <!-- 50% 互角ライン -->
+                        <line x1="0" y1="12" x2="300" y2="12" class="graph-even-line" stroke="rgba(212,167,72,0.4)" stroke-dasharray="3,2" stroke-width="1"></line>
+                        <!-- 有利エリア（上部：ゴールド） -->
+                        <path id="reviewGraphAreaUpper" class="review-graph-area-upper" d=""></path>
+                        <!-- 不利エリア（下部：ブルー） -->
+                        <path id="reviewGraphAreaLower" class="review-graph-area-lower" d=""></path>
+                        <!-- 形勢折れ線本体 -->
                         <path id="reviewGraphPath" class="review-graph-path" d=""></path>
-                        <circle id="reviewGraphMarker" class="review-graph-marker" cx="0" cy="11" r="3.5"></circle>
+                        <!-- 現在地縦シーカー線 -->
+                        <line id="reviewGraphSeeker" class="review-graph-seeker" x1="0" y1="0" x2="0" y2="24" stroke="#ffffff" stroke-width="1.5"></line>
+                        <!-- 現在地点マーカー -->
+                        <circle id="reviewGraphMarker" class="review-graph-marker" cx="0" cy="12" r="3.5"></circle>
                     </svg>
                 </div>
 
@@ -481,7 +505,7 @@
         </div>
     </div>
 
-    <!-- 📜 王宮戦績録モーダル（保存・復元 ＆ 棋譜再現列搭載） -->
+    <!-- 📜 王宮戦績録モーダル（保存・復元 ＆ 棋譜再現・高密度完全収容グリッド） -->
     <div id="archiveOverlay" class="dynasty-overlay">
         <div id="archiveModal" class="dynasty-modal">
             <div class="guide-header">
@@ -563,29 +587,24 @@
                 </div>
             </div>
 
+            <!-- 全6列構造・横スクロール完全撤廃のレスポンシブ高密度テーブル -->
             <div class="archive-table-wrap">
                 <table class="archive-table">
                     <colgroup>
                         <col class="col-date">
                         <col class="col-opp">
-                        <col class="col-color">
                         <col class="col-title">
                         <col class="col-score">
-                        <col class="col-mode">
                         <col class="col-acc">
-                        <col class="col-time">
                         <col class="col-replay">
                     </colgroup>
                     <thead>
                         <tr>
                             <th>対局日時</th>
-                            <th>対戦相手</th>
-                            <th>手番</th>
-                            <th>勝敗・称号</th>
-                            <th>スコア</th>
-                            <th style="text-align:center;">形式</th>
-                            <th>精度</th>
-                            <th>時間/手数</th>
+                            <th>対戦相手 / 手番</th>
+                            <th>勝敗・称号 / 形式</th>
+                            <th>スコア / 手数</th>
+                            <th>精度 / 時間</th>
                             <th style="text-align:center;">再現</th>
                         </tr>
                     </thead>
@@ -750,7 +769,7 @@
     <!-- フッター（代表バージョン管理箇所） -->
     <footer class="app-footer">
         <div class="footer-brand"><span>👑 OTHELLO 2026 AI SENSEI</span></div>
-        <div class="footer-version" id="versionBadge" title="歴代バージョン年代記を開く">Ver 1.0.3</div>
+        <div class="footer-version" id="versionBadge" title="歴代バージョン年代記を開く">Ver 1.0.4</div>
     </footer>
 
     <div class="bottom-safe-space"></div>
