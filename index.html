@@ -274,12 +274,13 @@
                 </div>
             </div>
 
-            <!-- ③ 📖 盤面動的ビジュアル講義コントロールカード（朗読ボタン搭載・コマ送り対応） -->
+            <!-- ③ 📖 盤面動的ビジュアル講義コントロールカード（朗読ボタン・声設定ボタン搭載・コマ送り対応） -->
             <div class="lecture-control-card slot-mode-card" id="lectureControlCard">
                 <div class="lecture-header-nav">
                     <div class="lecture-topic-badge" id="lectureTopicBadge">📖 【第1奥義：Xマスの罠と角防衛】盤面講義</div>
                     <div class="lecture-header-right">
                         <button type="button" class="btn-lecture-speech" id="btnLectureSpeech" title="講義の音声を朗読します">🔊 朗読</button>
+                        <button type="button" class="btn-lecture-voice-config" id="btnOpenVoiceConfig" title="朗読話者（声）の設定画面を開きます">⚙️ 声設定</button>
                         <span class="lecture-step-indicator" id="lectureStepIndicator">ステップ 0 / 3</span>
                     </div>
                 </div>
@@ -325,6 +326,42 @@
 
         </div>
 
+    </div>
+
+    <!-- 🎙️ VOICEVOX 読み上げ音声設定モーダル（10大話者セレクター） -->
+    <div id="modalVoicevoxConfig" class="dynasty-overlay">
+        <div class="dynasty-modal voicevox-config-modal">
+            <div class="guide-header">
+                <h2>🎙️ 講義音声設定（VOICEVOX 10大話者）</h2>
+                <button id="btnCloseVoiceConfig" class="modal-close-btn" type="button">✕</button>
+            </div>
+
+            <!-- 通信ステータス -->
+            <div class="voicevox-status-bar">
+                <span id="voicevoxStatusLamp" class="status-lamp offline"></span>
+                <span id="voicevoxStatusText" class="voicevox-status-text">接続確認中...</span>
+            </div>
+
+            <!-- 現在選択中の話者プレビュー ＆ 試聴 -->
+            <div class="voicevox-selected-preview-card">
+                <div class="voicevox-preview-info">
+                    <span id="voiceSpeakerRoleDisp" class="voice-role-badge">【本丸マスコット】</span>
+                    <span id="voiceSpeakerNameDisp" class="voice-name-large">ずんだもん</span>
+                </div>
+                <button type="button" class="btn-voice-sample" id="btnPlayVoiceSample">🔊 音声を試聴</button>
+            </div>
+
+            <div class="voicevox-grid-desc">
+                講義を朗読するお好みのキャラクターを選択してください（タップで即時変更＆保存）：
+            </div>
+
+            <!-- 10大話者カードグリッド（将棋王準拠2行5列レスポンシブ） -->
+            <div class="voicevox-char-grid" id="voicevoxCharGrid"></div>
+
+            <div class="result-actions" style="margin-top: 12px;">
+                <button type="button" class="result-btn-gold" id="btnConfirmVoiceConfig">盤面に戻る ✕</button>
+            </div>
+        </div>
     </div>
 
     <!-- 📜 豪傑人物伝・攻略指南モーダル -->
@@ -787,9 +824,10 @@
 
     <div class="bottom-safe-space"></div>
 
-    <!-- 外部スクリプト読み込み（独立バージョンマスター先行） -->
+    <!-- 外部スクリプト読み込み（独立バージョンマスター先行 ＆ VOICEVOX統括モジュール連携） -->
     <script src="othello_version.js"></script>
     <script src="othello_data.js"></script>
+    <script src="othello_voicevox.js"></script>
     <script src="othello_ai_sensei_js.js"></script>
 </body>
 </html>
