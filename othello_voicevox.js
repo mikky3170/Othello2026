@@ -12,16 +12,16 @@
     // =========================================================
 
     const VOICEVOX_CHARACTERS = [
-        { id: 13, name: "青山龍星", role: "老軍師", greeting: "我が策に応じよ。盤上の急所を見極めるのじゃ！" },
-        { id: 11, name: "玄野武宏", role: "豪胆なる若武者", greeting: "豪胆なる一手、とくとご覧あれ！ 突撃ィ！" },
-        { id: 29, name: "剣崎雌雄", role: "冷静沈着なる智将", greeting: "一手たりとも油断めさるな。盤上の理を説こう。" },
-        { id: 32, name: "白上虎太郎", role: "気鋭の若殿", greeting: "義のために、必ずや最善手を掴んでみせます！" },
-        { id: 2,  name: "四国めたん", role: "気品ある姫武将", greeting: "皆の者、背筋を伸ばしなさい。優雅なる勝利を捧げますわ。" },
-        { id: 8,  name: "春日部つむぎ", role: "語り部", greeting: "はーい！ 本日のオセロ指南だよ。しっかり聞いてね！" },
-        { id: 10, name: "雨晴はう", role: "楚々たる姫君", greeting: "宮廷の指南、つつがなくお伝えしてまいりますね。" },
-        { id: 9,  name: "波音リツ", role: "凛々しき女傑", greeting: "二手先を読めぬ者に、この陣を突破することなどできぬ！" },
-        { id: 14, name: "冥鳴ひまり", role: "妖艶なる謀臣", greeting: "ふふっ、この急所に気づくかしら？ じっくり考えなさい。" },
-        { id: 3,  name: "ずんだもん", role: "本丸マスコット", greeting: "ぼくがオセロの勝ち方を教えてあげるのだ！ まかせるのだ！" }
+        { id: 13, name: "青山龍星", role: "宮廷元老・大賢者", greeting: "我が深慮に応ぜよ。盤上の真理と急所を見極めるのじゃ！" },
+        { id: 11, name: "玄野武宏", role: "王立近衛騎士団長", greeting: "騎士団の誇り高き一手、とくとご覧あれ！ 進軍せよ！" },
+        { id: 29, name: "剣崎雌雄", role: "帝国首席数理参謀", greeting: "一手たりとも動揺するな。数理とパリティの理を解き明かそう。" },
+        { id: 32, name: "白上虎太郎", role: "気鋭の若き公爵", greeting: "公爵家の名にかけて、必ずや最善の一手を掴み取ってみせます！" },
+        { id: 2,  name: "四国めたん", role: "首席宮廷令嬢", greeting: "背筋を伸ばしなさい。王朝の気品ある華麗な勝利を授けますわ。" },
+        { id: 8,  name: "春日部つむぎ", role: "宮廷吟遊詩人", greeting: "はーい！ 宮廷オセロの奥義だよ。しっかり耳を澄ませてね！" },
+        { id: 10, name: "雨晴はう", role: "聖堂の慈愛導師", greeting: "迷いし着手を優しく導き、勝利への祈りを捧げましょう。" },
+        { id: 9,  name: "波音リツ", role: "近衛戦術監査官", greeting: "二手先を読めぬ者に、この布陣を破ることなど断じて許さぬ！" },
+        { id: 14, name: "冥鳴ひまり", role: "夜会の小悪魔侯爵", greeting: "ふふっ、この甘美な罠に気づけるかしら？ じっくり懊悩なさい。" },
+        { id: 3,  name: "ずんだもん", role: "宮廷の妖精眷属", greeting: "王宮の妖精ずんだもんが、オセロの勝ち方を教えるのだ！ まかせるのだ！" }
     ];
 
     const OTHELLO_DICTIONARY = [
@@ -412,7 +412,7 @@
     async function playSampleVoice(speakerId = null) {
         const id = speakerId || selectedSpeakerId;
         const char = VOICEVOX_CHARACTERS.find(c => c.id === id) || VOICEVOX_CHARACTERS[0];
-        const sampleText = `${char.name}なのだ。${char.greeting}`;
+        const sampleText = `${char.name}と申します。${char.greeting}`;
 
         stopAllAudio();
 
